@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { useExams, useUpsertExam } from "@/hooks/useSupabaseData";
+import { useSubjectRows, usePapers, useChapters } from "@/hooks/useCurriculum";
 import { Exam, Question } from "@/lib/types";
-import { ClipboardPaste, Plus, BookOpen, Sparkles } from "lucide-react";
+import { ClipboardPaste, Plus, BookOpen, Sparkles, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { stripLeadingSerial } from "@/lib/answerUtils";
+import { getSetLabel, splitIntoSets } from "@/lib/examSetUtils";
 import MathText from "@/components/MathText";
 
 // Parse pasted blocks of MCQs. Blocks are separated by a line containing only `n`.
@@ -110,6 +112,9 @@ const AdminBulkPaste = () => {
   const navigate = useNavigate();
   const { data: existingExams = [] } = useExams();
   const upsertExam = useUpsertExam();
+  const { data: subjectRows = [] } = useSubjectRows();
+  const { data: papers = [] } = usePapers();
+  const { data: chapters = [] } = useChapters();
 
   const [raw, setRaw] = useState("");
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -125,8 +130,34 @@ const AdminBulkPaste = () => {
   const [newExamDifficulty, setNewExamDifficulty] = useState<"easy"| "medium"| "hard">("medium");
   const [newExamDuration, setNewExamDuration] = useState(15);
   const [newExamNegativeMarking, setNewExamNegativeMarking] = useState(0.25);
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [setSize, setSetSize] = useState(25);
+  const [customSetSize, setCustomSetSize] = useState("");
+  const [setNaming, setSetNaming] = useState<"latin"| "bangla"| "number">("latin");
+  const [targetChapterId, setTargetChapterId] = useState("");
+  const [creatingSets, setCreatingSets] = useState(false);
 
   const parsed = useMemo(() => parsePastedQuestions(raw), [raw]);
+  const effectiveSetSize = Math.max(1, Number(customSetSize) > 0 ? Number(customSetSize) : setSize);
+  const chapterMeta = useMemo(() => {
+    const chapter = chapters.find((item) => item.id === targetChapterId);
+    if (!chapter) return null;
+    const paper = papers.find((item) => item.id === chapter.paper_id);
+    const subject = subjectRows.find((item) => item.id === paper?.subject_id);
+    return { chapter, subject };
+  }, [targetChapterId, chapters, papers, subjectRows]);
+  const existingSetOffset = useMemo(() => {
+    const baseTitle = newExamTitle.trim();
+    if (!baseTitle) return 0;
+    const prefix = `${baseTitle} - সেট `;
+    return existingExams.filter(
+      (exam) => exam.title.startsWith(prefix) && (targetChapterId ? exam.chapterId === targetChapterId : !exam.chapterId),
+    ).length;
+  }, [existingExams, newExamTitle, targetChapterId]);
+  const plannedSets = useMemo(
+    () => splitEnabled ? splitIntoSets(questions, effectiveSetSize) : [],
+    [splitEnabled, questions, effectiveSetSize],
+  );
 
   const handleParse = () => {
     const { questions: qs, errors: errs } = parsed;
@@ -142,6 +173,7 @@ const AdminBulkPaste = () => {
     setQuestions(withSubject);
     setErrors(errs);
     setPreviewMode(true);
+    setRaw("");
     toast({ title: "সফল!", description: `${qs.length}টি প্রশ্ন প্রস্তুত (${errs.length}টি সতর্কতা)` });
   };
 
@@ -152,33 +184,58 @@ const AdminBulkPaste = () => {
     setPreviewMode(false);
   };
 
-  const createNewExam = () => {
+  const createNewExam = async () => {
     if (!newExamTitle.trim() || questions.length === 0) {
       toast({ title: "ত্রুটি", description: "শিরোনাম ও প্রশ্ন প্রয়োজন", variant: "destructive" });
       return;
     }
-    const exam: Exam = {
+    const buildExam = (title: string, examQuestions: Question[]): Exam => ({
       id: crypto.randomUUID(),
-      title: newExamTitle.trim(),
-      subject: newExamSubject.trim() || "সাধারণ",
+      title,
+      subject: chapterMeta?.subject?.name || newExamSubject.trim() || "সাধারণ",
       category: "পেস্ট আমদানি",
-      chapter: "",
+      chapter: chapterMeta?.chapter.name || "",
+      chapterId: targetChapterId || undefined,
       difficulty: newExamDifficulty,
-      questionCount: questions.length,
+      questionCount: examQuestions.length,
       duration: newExamDuration,
       negativeMarking: newExamNegativeMarking,
-      questions,
+      questions: examQuestions,
       published: true,
       featured: false,
       createdAt: new Date().toISOString().split("T")[0],
       mandatorySubjects: [],
-    };
-    upsertExam.mutate(exam, {
-      onSuccess: () => {
-        toast({ title: "পরীক্ষা তৈরি হয়েছে!", description: exam.title });
-        navigate("/admin/exams");
-      },
     });
+
+    if (!splitEnabled) {
+      const exam = buildExam(newExamTitle.trim(), questions);
+      upsertExam.mutate(exam, {
+        onSuccess: () => {
+          toast({ title: "পরীক্ষা তৈরি হয়েছে!", description: exam.title });
+          navigate("/admin/exams");
+        },
+      });
+      return;
+    }
+
+    setCreatingSets(true);
+    try {
+      for (let i = 0; i < plannedSets.length; i++) {
+        const label = getSetLabel(existingSetOffset + i, setNaming);
+        const exam = buildExam(`${newExamTitle.trim()} - সেট ${label}`, plannedSets[i]);
+        await upsertExam.mutateAsync(exam);
+      }
+      toast({ title: `${plannedSets.length}টি সেট তৈরি হয়েছে!`, description: newExamTitle.trim() });
+      navigate("/admin/exams");
+    } catch (error) {
+      toast({
+        title: "ত্রুটি",
+        description: error instanceof Error ? error.message : "সেট তৈরি ব্যর্থ",
+        variant: "destructive",
+      });
+    } finally {
+      setCreatingSets(false);
+    }
   };
 
   const addToExistingExam = () => {
@@ -358,9 +415,69 @@ const AdminBulkPaste = () => {
                   <option value={1}>নেগেটিভ মার্ক: ১</option>
                 </select>
               </div>
-              <button onClick={createNewExam} disabled={upsertExam.isPending}
+              <div className="glass-strong rounded-xl p-4 mb-4 space-y-3">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={splitEnabled} onChange={(e) => setSplitEnabled(e.target.checked)} className="accent-primary w-4 h-4" />
+                  <span className="text-sm font-semibold inline-flex items-center gap-1.5"><Layers size={15} className="text-primary" /> সেট আকারে ভাগ করুন (অ্যাডভান্স)</span>
+                </label>
+                <p className="text-xs text-muted-foreground">বন্ধ রাখলে সব প্রশ্ন দিয়ে একটি পরীক্ষাই তৈরি হবে।</p>
+
+                {splitEnabled && (
+                  <div className="space-y-3 pt-1">
+                    <div>
+                      <p className="text-xs font-medium mb-1.5">প্রতি সেটে প্রশ্ন সংখ্যা</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[20, 25, 30, 33, 39, 40, 45, 50].map((count) => (
+                          <button key={count} type="button"
+                            onClick={() => { setSetSize(count); setCustomSetSize(""); }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${!customSetSize && setSize === count ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+                            {count}
+                          </button>
+                        ))}
+                        <input type="number" min={1} placeholder="কাস্টম" value={customSetSize}
+                          onChange={(e) => setCustomSetSize(e.target.value)}
+                          className="w-24 glass-strong rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs font-medium mb-1.5">সেটের নামকরণ</p>
+                        <select value={setNaming} onChange={(e) => setSetNaming(e.target.value as "latin"| "bangla"| "number")}
+                          className="w-full glass-strong rounded-xl px-3 py-2 text-sm focus:outline-none">
+                          <option value="latin">সেট A – Z</option>
+                          <option value="bangla">সেট ক – ঁ</option>
+                          <option value="number">সেট 1 – 100</option>
+                        </select>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium mb-1.5">অধ্যায় (ফোল্ডার)</p>
+                        <select value={targetChapterId} onChange={(e) => setTargetChapterId(e.target.value)}
+                          className="w-full glass-strong rounded-xl px-3 py-2 text-sm focus:outline-none">
+                          <option value="">অধ্যায় ছাড়া</option>
+                          {chapters.map((chapter) => {
+                            const paper = papers.find((item) => item.id === chapter.paper_id);
+                            const subject = subjectRows.find((item) => item.id === paper?.subject_id);
+                            return <option key={chapter.id} value={chapter.id}>{[subject?.name, paper?.name, chapter.name].filter(Boolean).join(" › ")}</option>;
+                          })}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-accent/10 text-xs space-y-1">
+                      <p><strong>{questions.length}</strong>টি প্রশ্ন → <strong>{plannedSets.length}</strong>টি সেট (শেষ সেটে {plannedSets.length ? plannedSets[plannedSets.length - 1].length : 0}টি প্রশ্ন)</p>
+                      {existingSetOffset > 0 && <p className="text-muted-foreground">এই অধ্যায়ে আগে থেকেই {existingSetOffset}টি সেট আছে — পরের সেট থেকে নাম বসবে।</p>}
+                      <p className="text-muted-foreground">
+                        নাম: {plannedSets.slice(0, 4).map((_, index) => `${newExamTitle.trim() || "পরীক্ষা"} - সেট ${getSetLabel(existingSetOffset + index, setNaming)}`).join(", ")}
+                        {plannedSets.length > 4 ? " ..." : ""}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <button onClick={createNewExam} disabled={upsertExam.isPending || creatingSets}
                 className="w-full py-3 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all">
-                {upsertExam.isPending ? "সেভ হচ্ছে...": `পরীক্ষা তৈরি করুন (${questions.length} প্রশ্ন) `}
+                {upsertExam.isPending || creatingSets ? "সেভ হচ্ছে..." : splitEnabled ? `${plannedSets.length}টি সেট তৈরি করুন` : `পরীক্ষা তৈরি করুন (${questions.length} প্রশ্ন) `}
               </button>
             </>
           ) : (
