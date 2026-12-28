@@ -14,7 +14,7 @@ const CONNECTIVITY_ERROR_SNIPPETS = [
 ];
 
 export const BACKEND_CACHE_KEYS = {
-  exams: "target_backend_cache_exams",
+  legacyExams: "target_backend_cache_exams",
   notices: "target_backend_cache_notices",
   sections: "target_backend_cache_sections",
   subjects: "target_backend_cache_subjects",

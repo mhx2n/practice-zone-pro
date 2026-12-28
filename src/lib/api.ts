@@ -88,8 +88,9 @@ function removeById<T extends { id: string }>(items: T[], id: string) {
 }
 
 function writeLocalExams(exams: Exam[]) {
+  // This duplicate cache was never read and could store every question twice.
+  try { localStorage.removeItem(BACKEND_CACHE_KEYS.legacyExams); } catch { /* storage may be unavailable */ }
   store.setExams(exams);
-  writeCachedData(BACKEND_CACHE_KEYS.exams, exams);
 }
 
 function writeLocalNotices(notices: Notice[]) {

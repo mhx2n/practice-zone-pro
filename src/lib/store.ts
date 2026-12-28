@@ -1,5 +1,6 @@
 import { Exam, ExamResult, Notice, Reminder, Section, SiteSettings, EventBanner } from "./types";
 import { demoExams, demoNotices, subjects as defaultSubjects, categories as defaultCategories } from "./data";
+import { compactExamCache } from "./examCache";
 
 const EXAMS_KEY = "target_exams";
 const NOTICES_KEY = "target_notices";
@@ -47,7 +48,20 @@ function load<T>(key: string, fallback: T): T {
 }
 
 function save<T>(key: string, data: T) {
-  localStorage.setItem(key, JSON.stringify(data));
+  try {
+    const storedData = key === EXAMS_KEY ? compactExamCache(data as Exam[]) : data;
+    localStorage.setItem(key, JSON.stringify(storedData));
+  } catch {
+    // Exam/question caches are optional; a full browser quota must not block Cloud writes.
+    if (key !== EXAMS_KEY) return;
+    try {
+      localStorage.removeItem("target_backend_cache_exams");
+      localStorage.removeItem(EXAMS_KEY);
+      localStorage.setItem(EXAMS_KEY, JSON.stringify(compactExamCache(data as Exam[])));
+    } catch {
+      // The database remains the source of truth when browser storage is unavailable.
+    }
+  }
 }
 
 export const store = {
