@@ -33,7 +33,7 @@ const PublicLayout = () => {
       {isHome ? (
         <Footer />
       ) : (
-        <footer className="glass-nav mt-12 py-5">
+        <footer className="glass-nav mt-8 py-5">
           <div className="container text-center text-xs text-muted-foreground">
             © {settings.footerCopyrightYear || new Date().getFullYear()} {settings.brandName || "Target"} {settings.brandEmoji || "🎯"} — {settings.footerCopyrightText || getLabel("allRightsReserved")}
           </div>

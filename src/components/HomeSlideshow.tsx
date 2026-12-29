@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Images, ArrowRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import type { HomeSlide } from "@/lib/types";
 
 const AUTO_MS = 4500;
@@ -54,41 +54,7 @@ const HomeSlideshow = ({ slides }: { slides: HomeSlide[] }) => {
         if (dx < 0) next(); else prev();
       }}
     >
-      <div className="glass-card-static p-3 sm:p-4 rounded-3xl">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-sm sm:text-base font-bold flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Images size={16} />
-            </span>
-            বিশেষ ঘোষণা
-          </h2>
-          <div className="flex items-center gap-1.5">
-            {count > 1 && (
-              <span className="text-[11px] text-muted-foreground tabular-nums mr-1">
-                {index + 1} / {count}
-              </span>
-            )}
-            {count > 1 && (
-              <>
-                <button
-                  onClick={prev}
-                  aria-label="আগের স্লাইড"
-                  className="w-8 h-8 rounded-full glass-strong flex items-center justify-center hover:text-primary transition-colors"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <button
-                  onClick={next}
-                  aria-label="পরের স্লাইড"
-                  className="w-8 h-8 rounded-full glass-strong flex items-center justify-center hover:text-primary transition-colors"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
+      <div className="glass-card-static p-2.5 sm:p-3 rounded-3xl">
         <div className="relative overflow-hidden rounded-2xl bg-muted aspect-[16/9] sm:aspect-[21/9]">
           {activeSlides.map((slide, i) => {
             const isActive = i === index;
@@ -148,10 +114,32 @@ const HomeSlideshow = ({ slides }: { slides: HomeSlide[] }) => {
               </div>
             );
           })}
+
+          {count > 1 && (
+            <>
+              <button
+                onClick={prev}
+                aria-label="আগের স্লাইড"
+                className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/35 text-white backdrop-blur-sm flex items-center justify-center hover:bg-black/55 transition-colors"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                onClick={next}
+                aria-label="পরের স্লাইড"
+                className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/35 text-white backdrop-blur-sm flex items-center justify-center hover:bg-black/55 transition-colors"
+              >
+                <ChevronRight size={18} />
+              </button>
+              <span className="absolute top-2.5 right-2.5 z-20 text-[11px] font-medium text-white bg-black/40 backdrop-blur-sm rounded-full px-2.5 py-1 tabular-nums">
+                {index + 1} / {count}
+              </span>
+            </>
+          )}
         </div>
 
         {count > 1 && (
-          <div className="flex items-center justify-center gap-2 mt-3">
+          <div className="flex items-center justify-center gap-2 mt-2.5">
             {activeSlides.map((_, i) => (
               <button
                 key={i}

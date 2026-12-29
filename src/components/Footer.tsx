@@ -29,7 +29,7 @@ const Footer = () => {
   const settings = useSiteSettingsContext();
 
   return (
-    <footer className="glass-nav mt-16 pt-10 pb-6">
+    <footer className="glass-nav mt-10 md:mt-12 pt-10 pb-6">
       <div className="container">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
           <div>

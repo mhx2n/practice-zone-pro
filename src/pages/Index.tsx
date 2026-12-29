@@ -36,7 +36,7 @@ const Index = () => {
     : [];
 
   return (
-    <div className="min-h-screen">
+    <div>
       {/* Hero */}
       <section className="relative pt-28 pb-20 px-4" style={{ backgroundImage: `url(${heroBg})`, backgroundSize: "cover", backgroundPosition: "center"}}>
         <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/80 to-background dark:from-background/70 dark:via-background/90 dark:to-background" />
@@ -103,7 +103,7 @@ const Index = () => {
         </div>
       </section>
 
-      <div className="container space-y-10 pb-28 md:pb-8">
+      <div className="container space-y-10 pb-10 md:pb-12">
         {settings.homeSlideshow && settings.homeSlideshow.length > 0 && (
           <section className="-mt-8 relative z-20">
             <HomeSlideshow slides={settings.homeSlideshow} />

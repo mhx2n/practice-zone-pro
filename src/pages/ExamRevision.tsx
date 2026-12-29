@@ -58,7 +58,7 @@ const ExamRevision = () => {
   }
   if (!hasAttempted) {
     return (
-      <div className="pt-24 pb-8 container max-w-xl min-h-screen text-center">
+      <div className="pt-24 pb-8 container max-w-xl text-center">
         <div className="glass-card-static p-8">
           <Lock className="mx-auto mb-3 text-muted-foreground" size={32} />
           <h2 className="text-lg font-bold mb-2">রিভিশন লক</h2>
@@ -76,7 +76,7 @@ const ExamRevision = () => {
   const isMulti = groups.length > 1 || (groups.length === 1 && groups[0].section);
 
   return (
-    <div className="pt-24 pb-8 container max-w-2xl min-h-screen">
+    <div className="pt-24 pb-8 container max-w-2xl">
       <button onClick={() => goBackSafe(navigate, "/exams")} className="flex items-center gap-1 text-sm text-muted-foreground mb-4 hover:text-foreground transition-colors">
         <ArrowLeft size={16} /> ফিরে যান
       </button>

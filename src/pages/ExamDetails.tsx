@@ -82,7 +82,7 @@ const ExamDetails = () => {
   };
 
   return (
-    <div className="pt-24 pb-8 container max-w-2xl min-h-screen">
+    <div className="pt-24 pb-8 container max-w-2xl">
       <button onClick={() => goBackSafe(navigate, "/exams")} className="flex items-center gap-1 text-sm text-muted-foreground mb-6 hover:text-foreground transition-colors">
         <ArrowLeft size={16} /> ফিরে যান
       </button>

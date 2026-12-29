@@ -94,7 +94,7 @@ const ExamsPage = () => {
 
   if (examsError) {
     return (
-      <div className="pt-24 pb-8 container min-h-screen">
+      <div className="pt-24 pb-8 container">
         <div className="glass-card-static p-10 text-center space-y-3">
           <p className="text-sm text-muted-foreground">পরীক্ষা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
           <button onClick={() => refetchExams()} className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all">আবার চেষ্টা করুন</button>
@@ -105,14 +105,14 @@ const ExamsPage = () => {
 
   if (examsLoading && allExamsRaw.length === 0) {
     return (
-      <div className="pt-24 pb-8 container min-h-screen text-center">
+      <div className="pt-24 pb-8 container text-center">
         <p className="text-muted-foreground">লোড হচ্ছে...</p>
       </div>
     );
   }
 
   return (
-    <div className="pt-24 pb-8 container min-h-screen">
+    <div className="pt-24 pb-8 container">
       <h1 className="text-2xl font-bold mb-6 flex items-center gap-2"><Library size={22} className="text-primary" /> {getLabel("examsPageTitle")}</h1>
 
       <div className="flex gap-2 mb-5">

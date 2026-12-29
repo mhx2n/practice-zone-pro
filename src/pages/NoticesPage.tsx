@@ -7,7 +7,7 @@ const NoticesPage = () => {
   const { data: notices = [] } = useNotices();
 
   return (
-    <div className="pt-24 pb-8 container max-w-2xl min-h-screen">
+    <div className="pt-24 pb-8 container max-w-2xl">
       <h1 className="text-2xl font-bold mb-6 flex items-center gap-2">
         <Bell size={22} className="text-primary" /> নোটিস বোর্ড
       </h1>
