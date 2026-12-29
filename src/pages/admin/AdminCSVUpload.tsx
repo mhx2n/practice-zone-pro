@@ -5,6 +5,8 @@ import { Exam, Question } from "@/lib/types";
 import { Upload, Plus, BookOpen, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
+import SearchableChapterSelect from "@/components/SearchableChapterSelect";
+import { autoDurationMinutes, toBnNumber } from "@/lib/autoDuration";
 
 type SetNaming = "latin" | "bangla" | "number";
 
@@ -42,6 +44,7 @@ const AdminCSVUpload = () => {
   const [newExamSubject, setNewExamSubject] = useState("");
   const [newExamDifficulty, setNewExamDifficulty] = useState<"easy"| "medium"| "hard">("medium");
   const [newExamDuration, setNewExamDuration] = useState(15);
+  const [durationTouched, setDurationTouched] = useState(false);
   const [newExamNegativeMarking, setNewExamNegativeMarking] = useState(0.25);
   const [dragOver, setDragOver] = useState(false);
   const [importSummary, setImportSummary] = useState<{ total: number; imported: number; skipped: number; errors: string[] } | null>(null);
@@ -210,6 +213,13 @@ const AdminCSVUpload = () => {
 
   const plannedChunks = splitEnabled ? chunk(csvQuestions, effectiveSetSize) : [];
 
+  // Auto exam time: 36 seconds per question (100 questions = 60 minutes).
+  const autoDuration = useMemo(() => {
+    const perExamCount = splitEnabled ? Math.min(effectiveSetSize, csvQuestions.length || effectiveSetSize) : (csvQuestions.length || 1);
+    return autoDurationMinutes(perExamCount);
+  }, [splitEnabled, effectiveSetSize, csvQuestions.length]);
+  const effectiveDuration = durationTouched ? newExamDuration : autoDuration;
+
   const buildExam = (title: string, questions: Question[]): Exam => ({
     id: crypto.randomUUID(),
     title,
@@ -219,7 +229,7 @@ const AdminCSVUpload = () => {
     chapterId: targetChapterId || undefined,
     difficulty: newExamDifficulty,
     questionCount: questions.length,
-    duration: newExamDuration,
+    duration: durationTouched ? newExamDuration : autoDurationMinutes(questions.length),
     negativeMarking: newExamNegativeMarking,
     questions,
     published: true,
@@ -424,7 +434,18 @@ const AdminCSVUpload = () => {
                 <select value={newExamDifficulty} onChange={(e) => setNewExamDifficulty(e.target.value as "easy"| "medium"| "hard")} className="glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none">
                   <option value="easy">সহজ</option><option value="medium">মাঝারি</option><option value="hard">কঠিন</option>
                 </select>
-                <input type="number" placeholder="সময় (মিনিট)" value={newExamDuration} onChange={(e) => setNewExamDuration(Number(e.target.value))} className="glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                <div className="space-y-1">
+                  <label className="text-[11px] text-muted-foreground flex items-center justify-between gap-2">
+                    <span>সময় (মিনিট) {!durationTouched && <span className="text-success font-semibold">• অটো</span>}</span>
+                    {durationTouched && (
+                      <button type="button" onClick={() => setDurationTouched(false)} className="text-[11px] text-primary font-semibold hover:underline">অটো করুন</button>
+                    )}
+                  </label>
+                  <input type="number" min={1} placeholder={`অটো (${autoDuration} মিনিট)`} value={effectiveDuration}
+                    onChange={(e) => { setDurationTouched(true); setNewExamDuration(Number(e.target.value)); }}
+                    className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                  <p className="text-[10px] text-muted-foreground">প্রতি প্রশ্নে ৩৬ সেকেন্ড হিসাবে অটো সময় বসে। চাইলে বদলাতে পারেন।</p>
+                </div>
                 <select value={newExamNegativeMarking} onChange={(e) => setNewExamNegativeMarking(Number(e.target.value))} className="glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none">
                   <option value={0}>নেগেটিভ মার্ক: ০</option><option value={0.25}>নেগেটিভ মার্ক: ০.২৫</option><option value={0.5}>নেগেটিভ মার্ক: ০.৫</option><option value={1}>নেগেটিভ মার্ক: ১</option>
                 </select>
@@ -466,22 +487,19 @@ const AdminCSVUpload = () => {
                           <option value="number">সেট 1 – 100</option>
                         </select>
                       </div>
-                      <div>
-                        <p className="text-xs font-medium mb-1.5">অধ্যায় (ফোল্ডার)</p>
-                        <select value={targetChapterId} onChange={(e) => setTargetChapterId(e.target.value)}
-                          className="w-full glass-strong rounded-xl px-3 py-2 text-sm focus:outline-none">
-                          <option value="">অধ্যায় ছাড়া</option>
-                          {chapters.map((c) => {
-                            const p = papers.find((pp) => pp.id === c.paper_id);
-                            const s = subjectRows.find((ss) => ss.id === p?.subject_id);
-                            return <option key={c.id} value={c.id}>{[s?.name, p?.name, c.name].filter(Boolean).join(" › ")}</option>;
-                          })}
-                        </select>
-                      </div>
+                      <SearchableChapterSelect
+                        chapters={chapters}
+                        papers={papers}
+                        subjectRows={subjectRows}
+                        value={targetChapterId}
+                        onChange={setTargetChapterId}
+                        label="অধ্যায় (ফোল্ডার) — নাম লিখে খুঁজুন"
+                      />
                     </div>
 
                     <div className="p-3 rounded-xl bg-accent/10 text-xs space-y-1">
                       <p><strong>{csvQuestions.length}</strong>টি প্রশ্ন → <strong>{plannedChunks.length}</strong>টি সেট (শেষ সেটে {plannedChunks.length ? plannedChunks[plannedChunks.length - 1].length : 0}টি প্রশ্ন)</p>
+                      <p className="text-muted-foreground">প্রতি সেটে সময়: {toBnNumber(autoDurationMinutes(effectiveSetSize))} মিনিট (প্রতি প্রশ্নে ৩৬ সেকেন্ড)</p>
                       {existingSetOffset > 0 && <p className="text-muted-foreground">এই ফোল্ডারে আগে থেকেই {existingSetOffset}টি সেট আছে — পরের সেট থেকে অটো নাম বসবে।</p>}
                       <p className="text-muted-foreground">
                         নাম: {plannedChunks.slice(0, 4).map((_, i) => `${newExamTitle.trim() || "পরীক্ষা"} - সেট ${setLabel(existingSetOffset + i, setNaming)}`).join(", ")}

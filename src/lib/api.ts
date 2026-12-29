@@ -584,6 +584,7 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         __pdfDefaults,
         __footerCopyrightYear,
         __footerCopyrightText,
+        __homeSlideshow,
         ...uiLabels
       } = uiLabelsRaw || {};
       return {
@@ -600,6 +601,7 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         brandEmoji: data.brand_emoji,
         heroTagline: data.hero_tagline,
         heroSubtitle: data.hero_subtitle,
+        homeSlideshow: Array.isArray(__homeSlideshow) ? __homeSlideshow : undefined,
         footerCopyrightYear: typeof __footerCopyrightYear === "string" ? __footerCopyrightYear : undefined,
         footerCopyrightText: typeof __footerCopyrightText === "string" ? __footerCopyrightText : undefined,
         activeThemeId: data.active_theme_id,
@@ -644,6 +646,7 @@ export async function saveSiteSettings(settings: SiteSettings): Promise<void> {
         __pdfDefaults: settings.pdfDefaults || null,
         __footerCopyrightYear: settings.footerCopyrightYear || "",
         __footerCopyrightText: settings.footerCopyrightText || "",
+        __homeSlideshow: settings.homeSlideshow || null,
       } as any,
     };
 

@@ -20,7 +20,11 @@ const StudentExams = () => {
     allExams.filter((e) => {
       if (subject !== "all"&& e.subject !== subject) return false;
       if (difficulty !== "all"&& e.difficulty !== difficulty) return false;
-      if (search && !e.title.toLowerCase().includes(search.toLowerCase())) return false;
+      if (search) {
+        const q = search.trim().toLowerCase();
+        const hay = [e.title, e.subject, e.chapter, e.category].filter(Boolean).join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     }),
   );

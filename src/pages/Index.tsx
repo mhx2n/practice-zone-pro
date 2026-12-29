@@ -4,6 +4,7 @@ import { useExams, useNotices, useResults, useSections } from "@/hooks/useSupaba
 import { usePremiumAccess } from "@/hooks/usePremiumAccess";
 import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 import ExamCard from "@/components/ExamCard";
+import HomeSlideshow from "@/components/HomeSlideshow";
 import heroBg from "@/assets/hero-bg.jpg";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -102,7 +103,13 @@ const Index = () => {
         </div>
       </section>
 
-      <div className="container space-y-12 pb-8">
+      <div className="container space-y-10 pb-8">
+        {settings.homeSlideshow && settings.homeSlideshow.length > 0 && (
+          <section className="-mt-8 relative z-20">
+            <HomeSlideshow slides={settings.homeSlideshow} />
+          </section>
+        )}
+
         {liveBanner.length > 0 && (
           <section className="-mt-6">
             <Link to="/live-exams" className="block group">

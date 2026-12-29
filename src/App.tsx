@@ -23,6 +23,7 @@ import ExamRevision from "./pages/ExamRevision";
 import ExamAttempt from "./pages/student/StudentExamAttempt";
 import ResultsPage from "./pages/student/StudentResult";
 import WrongAnswersBank from "./pages/student/WrongAnswersBank";
+import WrongAnswerPractice from "./pages/student/WrongAnswerPractice";
 import NoticesPage from "./pages/NoticesPage";
 import NoticeDetails from "./pages/NoticeDetails";
 import ProfilePage from "./pages/student/StudentProfile";
@@ -93,6 +94,7 @@ const App = () => (
                   <Route path="/exams/:id/revise" element={<ExamRevision />} />
                   <Route path="/results" element={<ResultsPage />} />
                   <Route path="/wrong-answers" element={<WrongAnswersBank />} />
+                  <Route path="/wrong-answers/practice" element={<WrongAnswerPractice />} />
                   <Route path="/notices" element={<NoticesPage />} />
                   <Route path="/notices/:id" element={<NoticeDetails />} />
                   <Route path="/profile" element={<ProfilePage />} />

@@ -8,6 +8,7 @@ import MathText from "@/components/MathText";
 import { resolveCorrectOptionText, isAnswerMatch } from "@/lib/answerUtils";
 import { computeLiveStatus } from "@/lib/liveExamStatus";
 import QuestionReportButton from "@/components/QuestionReportButton";
+import { goBackSafe } from "@/lib/navigation";
 
 interface LiveExam {
   id: string; title: string; exam_id: string;
@@ -138,7 +139,7 @@ const LiveExamReview = () => {
   return (
     <div className="min-h-screen pt-24 pb-10 px-4 max-w-3xl mx-auto space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={() => navigate(-1)} className="p-2 rounded-lg glass-strong"><ArrowLeft size={16} /></button>
+        <button onClick={() => goBackSafe(navigate, "/live-exams")} className="p-2 rounded-lg glass-strong"><ArrowLeft size={16} /></button>
         <div className="flex-1 min-w-0">
           <p className="text-[11px] text-muted-foreground">পর্যালোচনা</p>
           <h1 className="text-base font-bold truncate">{exam.title}</h1>

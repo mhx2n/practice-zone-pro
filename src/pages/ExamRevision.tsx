@@ -6,6 +6,8 @@ import { useMemo } from "react";
 import MathText from "@/components/MathText";
 import { isAnswerMatch, resolveCorrectOptionText } from "@/lib/answerUtils";
 import QuestionReportButton from "@/components/QuestionReportButton";
+import ResultPdfButton from "@/components/ResultPdf";
+import { goBackSafe } from "@/lib/navigation";
 
 const ExamRevision = () => {
   const { id } = useParams();
@@ -15,6 +17,12 @@ const ExamRevision = () => {
 
   const hasAttempted = useMemo(
     () => results.some((r) => r.examId === id),
+    [results, id],
+  );
+  const latestResult = useMemo(
+    () => results
+      .filter((r) => r.examId === id)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0],
     [results, id],
   );
 
@@ -69,7 +77,7 @@ const ExamRevision = () => {
 
   return (
     <div className="pt-24 pb-8 container max-w-2xl min-h-screen">
-      <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-sm text-muted-foreground mb-4 hover:text-foreground transition-colors">
+      <button onClick={() => goBackSafe(navigate, "/exams")} className="flex items-center gap-1 text-sm text-muted-foreground mb-4 hover:text-foreground transition-colors">
         <ArrowLeft size={16} /> ফিরে যান
       </button>
 
@@ -82,6 +90,11 @@ const ExamRevision = () => {
         <p className="text-xs text-muted-foreground mt-1">
           {exam.questions.length} প্রশ্ন • সঠিক উত্তর ও ব্যাখ্যাসহ
         </p>
+        {latestResult && (
+          <div className="mt-4">
+            <ResultPdfButton result={latestResult} questions={exam.questions} />
+          </div>
+        )}
       </div>
 
       <div className="space-y-8">

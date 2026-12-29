@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useSiteSettings } from "@/hooks/useSupabaseData";
 import { defaultReportSettings } from "@/lib/reportThemePresets";
 import { ArrowLeft, Crown, Trophy, Medal, Users, Timer, Target, Award, Search } from "lucide-react";
+import { goBackSafe } from "@/lib/navigation";
 
 interface LiveExamRow { id: string; title: string; description: string; end_time: string; }
 interface Participant {
@@ -96,7 +97,7 @@ const LiveExamLeaderboard = () => {
 
   return (
     <div className="pt-24 pb-12 px-4 max-w-5xl mx-auto animate-fade-in space-y-6">
-      <button onClick={() => navigate(-1)} className="text-sm text-muted-foreground inline-flex items-center gap-1.5 hover:text-foreground">
+      <button onClick={() => goBackSafe(navigate, "/live-exams")} className="text-sm text-muted-foreground inline-flex items-center gap-1.5 hover:text-foreground">
         <ArrowLeft size={15} /> ফিরে যান
       </button>
 

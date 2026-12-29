@@ -2,6 +2,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { store } from "@/lib/store";
 import { Clock, HelpCircle, ArrowLeft } from "lucide-react";
 import { getLabel } from "@/lib/labels";
+import { goBackSafe } from "@/lib/navigation";
 
 const diffFallback: Record<string, string> = { easy: "সহজ", medium: "মাঝারি", hard: "কঠিন"};
 const diffLabelOf = (d: string) =>
@@ -23,7 +24,7 @@ const StudentExamDetails = () => {
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
-      <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-sm text-muted-foreground mb-6 hover:text-foreground transition-colors">
+      <button onClick={() => goBackSafe(navigate, "/exams")} className="flex items-center gap-1 text-sm text-muted-foreground mb-6 hover:text-foreground transition-colors">
         <ArrowLeft size={16} /> ফিরে যান
       </button>
 

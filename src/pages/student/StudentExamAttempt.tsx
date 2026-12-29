@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ExamResult, SubjectBreakdown } from "@/lib/types";
 import ExamTimerBar from "@/components/ExamTimerBar";
-import { List, X, AlertTriangle } from "lucide-react";
+import { List, X, AlertTriangle, Search } from "lucide-react";
 import { isAnswerMatch, resolveCorrectOptionText } from "@/lib/answerUtils";
 import MathText from "@/components/MathText";
 import QuestionReportButton from "@/components/QuestionReportButton";
@@ -62,6 +62,7 @@ const StudentExamAttempt = () => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [timeLeft, setTimeLeft] = useState((exam?.duration || 10) * 60);
   const [showPalette, setShowPalette] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const questionRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -503,14 +504,45 @@ const StudentExamAttempt = () => {
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-sm"> প্রশ্ন তালিকা</h3>
                 <button
-                  onClick={() => setShowPalette(false)}
+                  onClick={() => { setShowPalette(false); setPaletteQuery(""); }}
                   className="p-1 rounded-lg hover:bg-muted"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              {subjectGroupedQuestions ? (
+              <div className="relative mb-3">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  value={paletteQuery}
+                  onChange={(e) => setPaletteQuery(e.target.value)}
+                  placeholder="প্রশ্ন খুঁজুন..."
+                  className="w-full rounded-xl border border-border bg-background pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+              </div>
+
+              {paletteQuery.trim() ? (
+                <div className="space-y-1.5 mb-4 max-h-64 overflow-y-auto">
+                  {questions
+                    .map((q, i) => ({ q, i }))
+                    .filter(({ q }) => q.question.toLowerCase().includes(paletteQuery.trim().toLowerCase()) || String(q.section || "").toLowerCase().includes(paletteQuery.trim().toLowerCase()))
+                    .map(({ q, i }) => (
+                      <button
+                        key={q.id}
+                        onClick={() => { scrollToQuestion(i); setPaletteQuery(""); }}
+                        className="w-full text-left flex items-start gap-2 p-2 rounded-lg hover:bg-muted/70 transition-colors"
+                      >
+                        <span className={`w-7 h-7 rounded-lg text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                          answers[q.id] ? "bg-success/20 text-success" : "bg-muted text-muted-foreground"
+                        }`}>{i + 1}</span>
+                        <span className="text-xs leading-snug line-clamp-2 flex-1">{q.question}</span>
+                      </button>
+                    ))}
+                  {questions.filter((q) => q.question.toLowerCase().includes(paletteQuery.trim().toLowerCase()) || String(q.section || "").toLowerCase().includes(paletteQuery.trim().toLowerCase())).length === 0 && (
+                    <p className="text-xs text-muted-foreground text-center py-4">এই লেখা দিয়ে কোনো প্রশ্ন পাওয়া যায়নি</p>
+                  )}
+                </div>
+              ) : subjectGroupedQuestions ? (
                 <div className="space-y-4 mb-4">
                   {subjectGroupedQuestions.map(({ subject, questions: sqs }) => (
                     <div key={subject}>

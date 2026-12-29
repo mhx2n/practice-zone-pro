@@ -7,13 +7,15 @@ import { isAnswerMatch, resolveCorrectOptionText } from "@/lib/answerUtils";
 import MathText from "@/components/MathText";
 import QuestionReportButton from "@/components/QuestionReportButton";
 import { saveWrongAnswers, WrongAnswerEntry } from "@/lib/api";
+import ResultPdfButton from "@/components/ResultPdf";
 
 const StudentResult = () => {
   const location = useLocation();
-  const { result, questions, originalQuestions } = (location.state || {}) as {
+  const { result, questions, originalQuestions, skipWrongSave } = (location.state || {}) as {
     result?: ExamResult;
     questions?: Question[];
     originalQuestions?: Question[];
+    skipWrongSave?: boolean;
   };
   const [activeTab, setActiveTab] = useState<"wrong"| "correct"| "skipped">("wrong");
 
@@ -43,6 +45,7 @@ const StudentResult = () => {
 
   // Save wrong answers to bank
   useEffect(() => {
+    if (skipWrongSave) return;
     if (!result || !questions || wrongQs.length === 0) return;
     const entries: WrongAnswerEntry[] = wrongQs.map((q) => {
       const sourceQ = originalQuestionMap.get(q.id) ?? q;
@@ -62,7 +65,7 @@ const StudentResult = () => {
       };
     });
     saveWrongAnswers(entries).catch(console.error);
-  }, [result, questions, wrongQs, originalQuestionMap]);
+  }, [result, questions, wrongQs, originalQuestionMap, skipWrongSave]);
 
   if (!result) {
     return (
@@ -86,8 +89,13 @@ const StudentResult = () => {
                     {"• "}{new Date(r.timestamp).toLocaleDateString("bn-BD")}
                   </p>
                 </div>
-                <div className="text-right">
-                  <span className={`text-lg font-bold ${r.percentage >= 60 ? "text-success": "text-destructive"}`}>{r.percentage}%</span>
+                <div className="text-right space-y-1.5">
+                  <span className={`text-lg font-bold ${r.percentage >= 60 ? "text-success" : "text-destructive"}`}>{r.percentage}%</span>
+                  <ResultPdfButton
+                    result={r}
+                    label="PDF"
+                    className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold rounded-lg px-2.5 py-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all disabled:opacity-60"
+                  />
                   <Link to={`/exams/${r.examId}`} className="block text-xs text-primary mt-1">আবার দিন</Link>
                 </div>
               </div>
@@ -297,9 +305,17 @@ const StudentResult = () => {
       )}
 
       {/* Action buttons */}
+      <div className="mb-3">
+        <ResultPdfButton
+          result={result}
+          questions={originalQuestions ?? questions}
+          label="ফলাফল ও সমাধান PDF ডাউনলোড"
+          className="w-full inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl px-4 py-3 bg-accent/10 border border-accent/30 hover:bg-accent/20 transition-all disabled:opacity-60"
+        />
+      </div>
       <div className="flex gap-3 mb-4">
-        <Link to={`/exams/${result.examId}`} className="flex-1 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl px-4 py-3 bg-primary text-primary-foreground hover:bg-primary/90 transition-all">
-          <RotateCcw size={16} /> আবার চেষ্টা করুন
+        <Link to={result.examId === "wrong-bank" ? "/wrong-answers" : `/exams/${result.examId}`} className="flex-1 inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl px-4 py-3 bg-primary text-primary-foreground hover:bg-primary/90 transition-all">
+          <RotateCcw size={16} /> {result.examId === "wrong-bank" ? "ভুল ব্যাংকে ফিরুন" : "আবার চেষ্টা করুন"}
         </Link>
         <Link to="/exams" className="flex-1 inline-flex items-center justify-center text-sm text-center font-semibold rounded-xl px-4 py-3 glass hover:bg-muted/80 transition-all">অন্য পরীক্ষা</Link>
       </div>

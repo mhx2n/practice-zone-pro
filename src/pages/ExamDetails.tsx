@@ -4,6 +4,7 @@ import { Clock, HelpCircle, ArrowLeft, CheckSquare, Square, Lock, BookOpen } fro
 import { useState, useMemo } from "react";
 
 import { getLabel } from "@/lib/labels";
+import { goBackSafe } from "@/lib/navigation";
 
 const diffLabel: Record<string, string> = { easy: "সহজ", medium: "মাঝারি", hard: "কঠিন"};
 
@@ -82,7 +83,7 @@ const ExamDetails = () => {
 
   return (
     <div className="pt-24 pb-8 container max-w-2xl min-h-screen">
-      <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-sm text-muted-foreground mb-6 hover:text-foreground transition-colors">
+      <button onClick={() => goBackSafe(navigate, "/exams")} className="flex items-center gap-1 text-sm text-muted-foreground mb-6 hover:text-foreground transition-colors">
         <ArrowLeft size={16} /> ফিরে যান
       </button>
       <div className="glass-card-static p-6 space-y-5">

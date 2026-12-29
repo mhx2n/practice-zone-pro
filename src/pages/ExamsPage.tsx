@@ -62,6 +62,25 @@ const ExamsPage = () => {
   const looseExamsOfSubject = (name: string) =>
     sortExamsBySet(allExams.filter((e) => !e.chapterId && e.subject === name && matches(e.title) && passesDifficulty(e.difficulty)));
 
+  // Global search: search by exam title, subject, paper, chapter or category.
+  const normalizedSearch = search.trim().toLowerCase();
+  const isSearching = normalizedSearch.length > 0;
+  const searchResults = useMemo(() => {
+    if (!isSearching) return [];
+    const subjectName = new Map(subjectRows.map((s) => [s.id, s.name]));
+    const paperMap = new Map(papers.map((p) => [p.id, p]));
+    const chapterMap = new Map(chapters.map((c) => [c.id, c]));
+    return sortExamsBySet(allExams.filter((e) => {
+      if (difficulty !== "all" && e.difficulty !== difficulty) return false;
+      const ch = e.chapterId ? chapterMap.get(e.chapterId) : undefined;
+      const p = ch ? paperMap.get(ch.paper_id) : undefined;
+      const subj = p ? subjectName.get(p.subject_id) : "";
+      const haystack = [e.title, e.subject, e.chapter, e.category, ch?.name, p?.name, subj]
+        .filter(Boolean).join(" ").toLowerCase();
+      return haystack.includes(normalizedSearch);
+    }));
+  }, [isSearching, normalizedSearch, allExams, difficulty, chapters, papers, subjectRows]);
+
   const resetCurriculum = () => { setSubjectId(null); setPaperId(null); setChapterId(null); };
 
   const crumb = (label: string, onClick: (() => void) | null) => (
@@ -124,8 +143,30 @@ const ExamsPage = () => {
         </select>
       </div>
 
+      {/* ============ সার্চ ফলাফল ============ */}
+      {isSearching && (
+        <div className="mb-8">
+          <div className="flex items-center gap-2 mb-4 px-1">
+            <span className="h-5 w-1 rounded-full bg-primary" />
+            <h2 className="text-sm sm:text-base font-bold">
+              "{search.trim()}" এর জন্য {searchResults.length}টি পরীক্ষা পাওয়া গেছে
+            </h2>
+          </div>
+          {searchResults.length === 0 ? (
+            <div className="glass-card-static p-10 text-center text-muted-foreground">
+              <p className="text-sm font-semibold mb-1">কোনো পরীক্ষা পাওয়া যায়নি</p>
+              <p className="text-xs">অন্য শব্দ দিয়ে খুঁজুন, যেমন: বিষয়, অধ্যায় বা পরীক্ষার নাম</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+              {searchResults.map((e) => <ExamCard key={e.id} exam={e} />)}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ============ প্রশ্ন ভান্ডার ============ */}
-      {tab === "sections"&& (
+      {!isSearching && tab === "sections"&& (
         sectionGroups.length === 0 ? (
           <div className="glass-card-static p-12 text-center text-muted-foreground">{getLabel("noSections")}</div>
         ) : !openSection ? (
@@ -174,7 +215,7 @@ const ExamsPage = () => {
 
 
       {/* ============ বিষয় (Subject → Paper → Chapter → Exam) ============ */}
-      {tab === "subjects"&& (
+      {!isSearching && tab === "subjects"&& (
         <>
           {(subject || paper || chapter) && (
             <div className="flex items-center gap-2 flex-wrap mb-5">

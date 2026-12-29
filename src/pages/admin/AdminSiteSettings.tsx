@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useSiteSettings, useSaveSiteSettings } from "@/hooks/useSupabaseData";
-import { SiteSettings } from "@/lib/types";
+import { HomeSlide, SiteSettings } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Plus, Trash2, Bold, Italic, Link as LinkIcon, List, ChevronDown, ChevronRight } from "lucide-react";
+import { Save, Plus, Trash2, Bold, Italic, Link as LinkIcon, List, ChevronDown, ChevronRight, ImagePlus, ArrowUp, ArrowDown, Eye, EyeOff } from "lucide-react";
+import { compressImage } from "@/lib/imageUtils";
 import { defaultLabels } from "@/lib/labels";
 import { linkifyHtml } from "@/lib/linkify";
 
@@ -149,6 +150,33 @@ const AdminSiteSettings = () => {
 
   const toggleGroup = (title: string) => setOpenGroups((p) => ({ ...p, [title]: !p[title] }));
 
+  // ===== Home slideshow =====
+  const slides: HomeSlide[] = settings.homeSlideshow || [];
+  const updateSlides = (next: HomeSlide[]) => update("homeSlideshow", next);
+  const addSlide = () => updateSlides([
+    ...slides,
+    { id: crypto.randomUUID(), image: "", title: "", subtitle: "", link: "", active: true },
+  ]);
+  const updateSlide = (id: string, patch: Partial<HomeSlide>) =>
+    updateSlides(slides.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  const removeSlide = (id: string) => updateSlides(slides.filter((s) => s.id !== id));
+  const moveSlide = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= slides.length) return;
+    const next = [...slides];
+    [next[index], next[target]] = [next[target], next[index]];
+    updateSlides(next);
+  };
+  const handleSlideImage = async (id: string, file?: File) => {
+    if (!file) return;
+    try {
+      const dataUrl = await compressImage(file, 1400, 800, 0.75, 220 * 1024);
+      updateSlide(id, { image: dataUrl });
+    } catch {
+      toast({ title: "ছবি আপলোড করা যায়নি", description: "অন্য ছবি দিয়ে চেষ্টা করুন", variant: "destructive" });
+    }
+  };
+
   return (
     <div className="animate-fade-in max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
@@ -186,6 +214,63 @@ const AdminSiteSettings = () => {
               placeholder="ঐচ্ছিক"
               className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
+        </div>
+
+        <div className="glass-card-static p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold flex items-center gap-2"><ImagePlus size={16} className="text-primary" /> হোম পেজ স্লাইডশো</h2>
+            <button onClick={addSlide} className="inline-flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/20 px-3 py-1.5 rounded-lg transition-colors">
+              <Plus size={14} /> ছবি যোগ করুন
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            একাধিক ছবি যোগ করুন। হোম পেজে সুন্দর স্লাইডশো হয়ে অটোমেটিক ঘুরে দেখাবে। ছবি আপলোড করলে অটো কমপ্রেস হবে।
+          </p>
+          {slides.length === 0 ? (
+            <div className="border-2 border-dashed border-border rounded-xl p-6 text-center text-xs text-muted-foreground">
+              এখনো কোনো স্লাইড নেই। উপরের "ছবি যোগ করুন" চাপুন।
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {slides.map((slide, idx) => (
+                <div key={slide.id} className="rounded-2xl border border-border p-3 space-y-2.5 bg-muted/20">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold flex items-center gap-1.5">
+                      <span className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-[11px]">{idx + 1}</span>
+                      স্লাইড {idx + 1}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => moveSlide(idx, -1)} disabled={idx === 0} className="p-1.5 rounded-lg hover:bg-muted disabled:opacity-30" title="উপরে তুলুন"><ArrowUp size={14} /></button>
+                      <button onClick={() => moveSlide(idx, 1)} disabled={idx === slides.length - 1} className="p-1.5 rounded-lg hover:bg-muted disabled:opacity-30" title="নিচে নামান"><ArrowDown size={14} /></button>
+                      <button onClick={() => updateSlide(slide.id, { active: slide.active === false ? true : false })} className="p-1.5 rounded-lg hover:bg-muted" title={slide.active === false ? "দেখানো হচ্ছে না" : "দেখানো হচ্ছে"}>
+                        {slide.active === false ? <EyeOff size={14} className="text-muted-foreground" /> : <Eye size={14} className="text-success" />}
+                      </button>
+                      <button onClick={() => removeSlide(slide.id)} className="p-1.5 rounded-lg hover:bg-destructive/10" title="মুছুন"><Trash2 size={14} className="text-destructive" /></button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-3">
+                    <label className="relative aspect-[16/10] rounded-xl border-2 border-dashed border-border overflow-hidden flex items-center justify-center cursor-pointer hover:border-primary/50 transition-colors bg-background">
+                      {slide.image ? (
+                        <img src={slide.image} alt={`স্লাইড ${idx + 1}`} className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground text-center px-2"><ImagePlus size={20} className="mx-auto mb-1 text-primary" /> ছবি আপলোড</span>
+                      )}
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => { void handleSlideImage(slide.id, e.target.files?.[0]); e.target.value = ""; }} />
+                    </label>
+                    <div className="space-y-2">
+                      <input value={slide.title || ""} onChange={(e) => updateSlide(slide.id, { title: e.target.value })} placeholder="শিরোনাম (যেমন: নতুন ব্যাচ শুরু)"
+                        className="w-full glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                      <input value={slide.subtitle || ""} onChange={(e) => updateSlide(slide.id, { subtitle: e.target.value })} placeholder="ছোট বর্ণনা (ঐচ্ছিক)"
+                        className="w-full glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                      <input value={slide.link || ""} onChange={(e) => updateSlide(slide.id, { link: e.target.value })} placeholder="লিংক (ঐচ্ছিক): /exams বা https://..."
+                        className="w-full glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="glass-card-static p-5 space-y-4">

@@ -45,6 +45,15 @@ export interface ThemeColors {
   warning: string;
 }
 
+export interface HomeSlide {
+  id: string;
+  image: string; // data URL or image URL
+  title: string;
+  subtitle?: string;
+  link?: string;
+  active?: boolean;
+}
+
 export interface SiteSettings {
   aboutTitle: string;
   aboutContent: string;
@@ -61,6 +70,8 @@ export interface SiteSettings {
   brandEmoji: string;
   heroTagline: string;
   heroSubtitle: string;
+  /** Home page auto slideshow images (admin editable) */
+  homeSlideshow?: HomeSlide[];
   activeThemeId: string;
   customTheme?: { light: ThemeColors; dark: ThemeColors };
   uiLabels?: Record<string, string>;
