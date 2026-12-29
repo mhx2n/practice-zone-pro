@@ -1,5 +1,5 @@
 import { Exam, ExamResult, Notice, Reminder, Section, SiteSettings, EventBanner } from "./types";
-import { demoExams, demoNotices, subjects as defaultSubjects, categories as defaultCategories } from "./data";
+import { subjects as defaultSubjects, categories as defaultCategories } from "./data";
 import { compactExamCache } from "./examCache";
 
 const EXAMS_KEY = "target_exams";
@@ -65,10 +65,12 @@ function save<T>(key: string, data: T) {
 }
 
 export const store = {
-  getExams: (): Exam[] => load(EXAMS_KEY, demoExams),
+  // No demo fallback: a fresh device or cleared storage must show real database
+  // data, never fake sample exams, once the fetch completes.
+  getExams: (): Exam[] => load(EXAMS_KEY, []),
   setExams: (exams: Exam[]) => save(EXAMS_KEY, exams),
 
-  getNotices: (): Notice[] => load(NOTICES_KEY, demoNotices),
+  getNotices: (): Notice[] => load(NOTICES_KEY, []),
   setNotices: (notices: Notice[]) => save(NOTICES_KEY, notices),
 
   getResults: (): ExamResult[] => load(RESULTS_KEY, []),

@@ -155,7 +155,15 @@ export async function fetchExams(): Promise<Exam[]> {
 
       return exams.map((e) => dbExamToApp(e, qMap.get(e.id) || []));
     },
-    () => store.getExams(),
+    () => {
+      const cached = store.getExams();
+      if (!cached.length) {
+        // Nothing cached (new device or cleared site data): surface the error so
+        // the page can retry instead of caching an empty list.
+        throw new Error("Failed to fetch");
+      }
+      return cached;
+    },
     (data) => writeLocalExams(data),
   );
 }
@@ -171,15 +179,24 @@ export async function fetchExamById(id: string): Promise<Exam | null> {
       if (error) throw error;
       if (!exam) return null;
 
-      const { data: questions } = await supabase
+      const { data: questions, error: qError } = await supabase
         .from("questions")
         .select("*")
         .eq("exam_id", id)
         .order("sort_order", { ascending: true });
+      if (qError) throw qError;
 
       return dbExamToApp(exam, (questions || []).map(dbQuestionToApp));
     },
-    () => store.getExams().find((exam) => exam.id === id) || null,
+    () => {
+      // The compact browser cache does not contain questions, so it can only be
+      // used when it still holds the full exam with its questions.
+      const cached = store.getExams().find((exam) => exam.id === id);
+      if (!cached || !cached.questions?.length) {
+        throw new Error("Failed to fetch");
+      }
+      return cached;
+    },
     (exam) => {
       if (exam) upsertCachedExam(exam);
     },

@@ -12,7 +12,7 @@ import { getLabel } from "@/lib/labels";
 
 const Index = () => {
   const settings = useSiteSettingsContext();
-  const { data: allExams = [] } = useExams();
+  const { data: allExams = [], isError: examsError, isLoading: examsLoading, refetch: refetchExams } = useExams();
   const { data: notices = [] } = useNotices();
   const { data: results = [] } = useResults();
   const { data: sections = [] } = useSections();
@@ -131,6 +131,16 @@ const Index = () => {
               </div>
             </Link>
           </section>
+        )}
+
+        {examsError && (
+          <div className="glass-card-static p-4 text-center text-sm text-muted-foreground space-y-2">
+            <p>পরীক্ষা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
+            <button onClick={() => refetchExams()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all">আবার চেষ্টা করুন</button>
+          </div>
+        )}
+        {examsLoading && allExams.length === 0 && !examsError && (
+          <div className="text-center text-sm text-muted-foreground">পরীক্ষা লোড হচ্ছে...</div>
         )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 -mt-8 relative z-10">

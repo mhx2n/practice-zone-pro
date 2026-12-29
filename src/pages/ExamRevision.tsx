@@ -10,7 +10,7 @@ import QuestionReportButton from "@/components/QuestionReportButton";
 const ExamRevision = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: exam, isLoading } = useExamById(id);
+  const { data: exam, isLoading, isError, refetch } = useExamById(id);
   const { data: results = [] } = useResults();
 
   const hasAttempted = useMemo(
@@ -31,6 +31,14 @@ const ExamRevision = () => {
 
   if (isLoading) {
     return <div className="pt-24 container text-center min-h-screen"><p className="text-muted-foreground">লোড হচ্ছে...</p></div>;
+  }
+  if (isError) {
+    return (
+      <div className="pt-24 container text-center min-h-screen space-y-3">
+        <p className="text-sm text-muted-foreground">প্রশ্ন লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
+        <button onClick={() => refetch()} className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all">আবার চেষ্টা করুন</button>
+      </div>
+    );
   }
   if (!exam) {
     return (

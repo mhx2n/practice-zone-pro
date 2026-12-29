@@ -20,8 +20,17 @@ export function useExams() {
   return useQuery({
     queryKey: ["exams"],
     queryFn: api.fetchExams,
-    initialData: () => store.getExams(),
+    // Cached metadata can paint the list at once, but it is always stale so the
+    // fresh exam list (and question counts) is fetched from the database.
+    initialData: () => {
+      const cached = store.getExams();
+      return cached.length ? cached : undefined;
+    },
     initialDataUpdatedAt: INITIAL_DATA_UPDATED_AT,
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 2,
+    retryDelay: 800,
   });
 }
 
@@ -30,11 +39,12 @@ export function useExamById(id: string | undefined) {
     queryKey: ["exams", id],
     queryFn: () => api.fetchExamById(id!),
     enabled: !!id,
-    initialData: () => {
-      if (!id) return undefined;
-      return store.getExams().find((exam) => exam.id === id);
-    },
-    initialDataUpdatedAt: INITIAL_DATA_UPDATED_AT,
+    // No cached placeholder here: the compact browser cache has no questions.
+    // Wait for the database so every exam opens with all its questions.
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 2,
+    retryDelay: 800,
   });
 }
 

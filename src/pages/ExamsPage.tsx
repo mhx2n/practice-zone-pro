@@ -9,7 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import { sortExamsBySet } from "@/lib/examSort";
 
 const ExamsPage = () => {
-  const { data: allExamsRaw = [] } = useExams();
+  const { data: allExamsRaw = [], isLoading: examsLoading, isError: examsError, refetch: refetchExams } = useExams();
   const { data: sections = [] } = useSections();
   const { data: subjectRows = [] } = useSubjectRows();
   const { data: papers = [] } = usePapers();
@@ -70,6 +70,25 @@ const ExamsPage = () => {
       {label}
     </button>
   );
+
+  if (examsError) {
+    return (
+      <div className="pt-24 pb-8 container min-h-screen">
+        <div className="glass-card-static p-10 text-center space-y-3">
+          <p className="text-sm text-muted-foreground">পরীক্ষা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
+          <button onClick={() => refetchExams()} className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all">আবার চেষ্টা করুন</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (examsLoading && allExamsRaw.length === 0) {
+    return (
+      <div className="pt-24 pb-8 container min-h-screen text-center">
+        <p className="text-muted-foreground">লোড হচ্ছে...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="pt-24 pb-8 container min-h-screen">

@@ -1,5 +1,6 @@
-const BACKEND_COOLDOWN_KEY = "target_backend_cooldown_until";
-const BACKEND_COOLDOWN_MS = 90_000;
+// Legacy cooldown key from older builds. It blocked database reads for 90 seconds
+// after a single failed request, so a new device could show stale or empty data.
+const LEGACY_BACKEND_COOLDOWN_KEY = "target_backend_cooldown_until";
 
 const CONNECTIVITY_ERROR_SNIPPETS = [
   "failed to fetch",
@@ -27,35 +28,11 @@ function canUseStorage() {
   return typeof window !== "undefined"&& typeof window.localStorage !== "undefined";
 }
 
-function getCooldownUntil() {
-  if (!canUseStorage()) return 0;
-
-  const raw = window.localStorage.getItem(BACKEND_COOLDOWN_KEY);
-  const value = raw ? Number(raw) : 0;
-  return Number.isFinite(value) ? value : 0;
-}
-
-function setCooldownUntil(value: number) {
+export function clearLegacyBackendCooldown() {
   if (!canUseStorage()) return;
-
-  if (value > 0) {
-    window.localStorage.setItem(BACKEND_COOLDOWN_KEY, String(value));
-    return;
-  }
-
-  window.localStorage.removeItem(BACKEND_COOLDOWN_KEY);
-}
-
-export function isBackendCoolingDown() {
-  return getCooldownUntil() > Date.now();
-}
-
-export function markBackendUnavailable() {
-  setCooldownUntil(Date.now() + BACKEND_COOLDOWN_MS);
-}
-
-export function markBackendAvailable() {
-  setCooldownUntil(0);
+  try {
+    window.localStorage.removeItem(LEGACY_BACKEND_COOLDOWN_KEY);
+  } catch { /* storage may be unavailable */ }
 }
 
 export function getErrorMessage(error: unknown) {
@@ -110,18 +87,17 @@ export function writeCachedData<T>(key: string, data: T) {
   } catch {}
 }
 
+/**
+ * Always reads fresh data from the database first. Browser cache is used only
+ * when the database is unreachable. A failed request never blocks later reads.
+ */
 export async function withBackendReadFallback<T>(
   fetcher: () => Promise<T>,
   fallback: () => T,
   onSuccess?: (data: T) => void,
 ): Promise<T> {
-  if (isBackendCoolingDown()) {
-    return fallback();
-  }
-
   try {
     const data = await fetcher();
-    markBackendAvailable();
     onSuccess?.(data);
     return data;
   } catch (error) {
@@ -129,7 +105,6 @@ export async function withBackendReadFallback<T>(
       throw error;
     }
 
-    markBackendUnavailable();
     return fallback();
   }
 }
@@ -141,24 +116,12 @@ export async function withBackendWrite<T>(
     suppressConnectivityError?: boolean;
   },
 ): Promise<T | null> {
-  if (isBackendCoolingDown()) {
-    if (options?.suppressConnectivityError) {
-      return null;
-    }
-
-    throw toUserFacingError(new Error("Failed to fetch"), options?.action);
-  }
-
   try {
-    const result = await operation();
-    markBackendAvailable();
-    return result;
+    return await operation();
   } catch (error) {
     if (!isBackendConnectivityError(error)) {
       throw error instanceof Error ? error : new Error(getErrorMessage(error));
     }
-
-    markBackendUnavailable();
 
     if (options?.suppressConnectivityError) {
       return null;
