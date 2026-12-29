@@ -34,6 +34,17 @@ export function useExams() {
   });
 }
 
+export function useExamsWithQuestions() {
+  return useQuery({
+    queryKey: ["exams", "full"],
+    queryFn: api.fetchExamsWithQuestions,
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: 2,
+    retryDelay: 800,
+  });
+}
+
 export function useExamById(id: string | undefined) {
   return useQuery({
     queryKey: ["exams", id],

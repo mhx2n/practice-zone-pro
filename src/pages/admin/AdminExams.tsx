@@ -1,5 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from "react";
-import { useExams, useSections, useDeleteExam, useUpdateExamField, useUpsertExam } from "@/hooks/useSupabaseData";
+import { useExamsWithQuestions, useSections, useDeleteExam, useUpdateExamField, useUpsertExam } from "@/hooks/useSupabaseData";
 import { Exam, Question } from "@/lib/types";
 import { Eye, EyeOff, Trash2, FolderOpen, Pencil, Lock, BookOpen, X, Check, Layers, Crown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchExamById } from "@/lib/api";
 
 const AdminExams = () => {
-  const { data: exams = [], isLoading } = useExams();
+  const { data: exams = [], isLoading } = useExamsWithQuestions();
   const { data: sections = [] } = useSections();
   const deleteExamMut = useDeleteExam();
   const updateFieldMut = useUpdateExamField();

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useExams, useUpsertExam } from "@/hooks/useSupabaseData";
+import { useExamsWithQuestions, useUpsertExam } from "@/hooks/useSupabaseData";
 import { useSubjectRows, usePapers, useChapters } from "@/hooks/useCurriculum";
 import { Exam, Question } from "@/lib/types";
 import { Upload, Plus, BookOpen, Layers } from "lucide-react";
@@ -30,7 +30,7 @@ const chunk = <T,>(arr: T[], size: number): T[][] => {
 const AdminCSVUpload = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { data: existingExams = [] } = useExams();
+  const { data: existingExams = [] } = useExamsWithQuestions();
   const upsertExam = useUpsertExam();
   const { data: subjectRows = [] } = useSubjectRows();
   const { data: papers = [] } = usePapers();

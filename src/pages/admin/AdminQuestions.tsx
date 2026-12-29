@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useExams } from "@/hooks/useSupabaseData";
+import { useExamsWithQuestions } from "@/hooks/useSupabaseData";
 import { Search } from "lucide-react";
 
 const AdminQuestions = () => {
-  const { data: exams = [], isLoading } = useExams();
+  const { data: exams = [], isLoading } = useExamsWithQuestions();
   const allQuestions = exams.flatMap((e) => e.questions.map((q) => ({ ...q, examTitle: e.title })));
   const [search, setSearch] = useState("");
 

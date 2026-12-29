@@ -132,34 +132,62 @@ function writeLocalEventBanners(banners: EventBanner[]) {
 
 // ============ EXAMS ============
 
+// Fast list for students: exam rows only. Questions are loaded one exam at a
+// time by fetchExamById, so a 15,000-question bank never blocks the home page.
+async function loadExamMeta(): Promise<Exam[]> {
+  const { data: exams, error } = await supabase
+    .from("exams")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (exams || []).map((e) => dbExamToApp(e, []));
+}
+
+// Same list with every question. Used by admin pages that edit questions.
+async function loadExamsWithQuestions(): Promise<Exam[]> {
+  const { data: exams, error } = await supabase
+    .from("exams")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  if (!exams?.length) return [];
+
+  // The backend returns at most 1,000 rows per request. Fetch every page so
+  // later exams are not left with only the final 4–5 questions.
+  const questions = await fetchQuestionsForExamIds(exams.map((e) => e.id));
+
+  const qMap = new Map<string, Question[]>();
+  questions.forEach((q) => {
+    const arr = qMap.get(q.exam_id) || [];
+    arr.push(dbQuestionToApp(q));
+    qMap.set(q.exam_id, arr);
+  });
+
+  return exams.map((e) => dbExamToApp(e, qMap.get(e.id) || []));
+}
+
 export async function fetchExams(): Promise<Exam[]> {
   return withBackendReadFallback(
-    async () => {
-      const { data: exams, error } = await supabase
-        .from("exams")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      if (!exams?.length) return [];
-
-      // The backend returns at most 1,000 rows per request. Fetch every page so
-      // later exams are not left with only the final 4–5 questions.
-      const questions = await fetchQuestionsForExamIds(exams.map((e) => e.id));
-
-      const qMap = new Map<string, Question[]>();
-      questions.forEach((q) => {
-        const arr = qMap.get(q.exam_id) || [];
-        arr.push(dbQuestionToApp(q));
-        qMap.set(q.exam_id, arr);
-      });
-
-      return exams.map((e) => dbExamToApp(e, qMap.get(e.id) || []));
-    },
+    loadExamMeta,
     () => {
       const cached = store.getExams();
       if (!cached.length) {
         // Nothing cached (new device or cleared site data): surface the error so
         // the page can retry instead of caching an empty list.
+        throw new Error("Failed to fetch");
+      }
+      return cached;
+    },
+    (data) => writeLocalExams(data),
+  );
+}
+
+export async function fetchExamsWithQuestions(): Promise<Exam[]> {
+  return withBackendReadFallback(
+    loadExamsWithQuestions,
+    () => {
+      const cached = store.getExams().filter((exam) => exam.questions?.length);
+      if (!cached.length) {
         throw new Error("Failed to fetch");
       }
       return cached;

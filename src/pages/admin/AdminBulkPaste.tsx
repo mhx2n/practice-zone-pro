@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useExams, useUpsertExam } from "@/hooks/useSupabaseData";
+import { useExamsWithQuestions, useUpsertExam } from "@/hooks/useSupabaseData";
 import { useSubjectRows, usePapers, useChapters } from "@/hooks/useCurriculum";
 import { Exam, Question } from "@/lib/types";
 import { ClipboardPaste, Plus, BookOpen, Sparkles, Layers } from "lucide-react";
@@ -110,7 +110,7 @@ n`;
 const AdminBulkPaste = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { data: existingExams = [] } = useExams();
+  const { data: existingExams = [] } = useExamsWithQuestions();
   const upsertExam = useUpsertExam();
   const { data: subjectRows = [] } = useSubjectRows();
   const { data: papers = [] } = usePapers();
