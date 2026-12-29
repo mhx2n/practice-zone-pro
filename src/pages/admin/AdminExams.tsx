@@ -255,16 +255,17 @@ const AdminExams = () => {
     const isEditingMandatory = editingMandatory === e.id;
 
     return (
-      <div key={e.id} className="glass-card-static p-4">
-        <div className="flex items-center gap-3">
+      <div key={e.id} className="glass-card-static p-3 sm:p-4 flex flex-col gap-2.5 min-w-0">
+        {/* Title + publish status: status is a clear tap button */}
+        <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-sm truncate">{e.title}</h3>
-            <p className="text-xs text-muted-foreground">
+            <h3 className="font-semibold text-sm leading-snug break-words">{e.title}</h3>
+            <p className="text-xs text-muted-foreground mt-0.5 break-words">
               {e.subject || "সাবজেক্ট ছাড়া"} • {e.questionCount || e.questions.length} প্রশ্ন • {e.createdAt}
-              {section && <span className="text-primary"> •  {section.name}</span>}
+              {section && <span className="text-primary"> • {section.name}</span>}
             </p>
             {hasMultipleSubjects && (
-              <div className="flex flex-wrap gap-1 mt-1">
+              <div className="flex flex-wrap gap-1 mt-1.5">
                 {examSubjects.map((s) => (
                   <span key={s} className={`text-[10px] px-2 py-0.5 rounded-full ${
                     (e.mandatorySubjects || []).includes(s)
@@ -277,9 +278,22 @@ const AdminExams = () => {
               </div>
             )}
           </div>
-          <span className={`text-xs px-2 py-0.5 rounded-full ${e.published ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+          <button
+            onClick={() => togglePublish(e.id, e.published)}
+            title={e.published ? "প্রকাশিত — আড়াল করতে ট্যাপ করুন" : "অপ্রকাশিত — প্রকাশ করতে ট্যাপ করুন"}
+            className={`shrink-0 inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full border transition-colors ${
+              e.published
+                ? "bg-success/10 text-success border-success/30 hover:bg-success/15"
+                : "bg-warning/10 text-warning border-warning/30 hover:bg-warning/15"
+            }`}
+          >
+            {e.published ? <Eye size={13} /> : <EyeOff size={13} />}
             {e.published ? "প্রকাশিত" : "অপ্রকাশিত"}
-          </span>
+          </button>
+        </div>
+
+        {/* Action buttons: wrap to a new line on small screens */}
+        <div className="flex flex-wrap items-center gap-0.5 -ml-1.5">
           <button onClick={() => {
             if (editingRanges === e.id) { setEditingRanges(null); }
             else { setEditingRanges(e.id); initRangeInputs(e); }
@@ -300,22 +314,19 @@ const AdminExams = () => {
           <button onClick={() => setPremiumExam(premiumExam?.id === e.id ? null : e)} className="p-2 rounded-lg hover:bg-warning/10 transition-colors" title="প্রিমিয়াম ব্যাচ অ্যাক্সেস">
             <Crown size={16} className={(examPremiumMap[e.id]?.length || 0) > 0 ? "text-warning" : "text-muted-foreground"} />
           </button>
-          <button onClick={() => togglePublish(e.id, e.published)} className="p-2 rounded-lg hover:bg-muted transition-colors">
-            {e.published ? <Eye size={16} className="text-success" /> : <EyeOff size={16} className="text-muted-foreground" />}
-          </button>
-          <button onClick={() => deleteExam(e.id)} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors">
+          <button onClick={() => deleteExam(e.id)} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors" title="পরীক্ষা মুছুন">
             <Trash2 size={16} className="text-destructive" />
           </button>
         </div>
 
-        {/* Subject folder selector */}
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <FolderOpen size={14} className="text-muted-foreground" />
+        {/* Subject folder + section selectors: stacked on phone, two columns wider */}
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <FolderOpen size={14} className="text-muted-foreground shrink-0" />
             <select
               value={e.subject || ""}
               onChange={(ev) => moveToSubjectFolder(e.id, ev.target.value)}
-              className="text-xs glass-strong rounded-lg px-2 py-1 focus:outline-none"
+              className="flex-1 min-w-0 w-full text-xs glass-strong rounded-lg px-2 py-1.5 focus:outline-none"
               title="সাবজেক্ট ফোল্ডার"
             >
               <option value="">{UNASSIGNED_LABEL}</option>
@@ -328,12 +339,13 @@ const AdminExams = () => {
             </select>
           </div>
           {sections.length > 0 && (
-            <div className="flex items-center gap-2">
-              <BookOpen size={14} className="text-muted-foreground" />
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen size={14} className="text-muted-foreground shrink-0" />
               <select
                 value={e.sectionId || ""}
                 onChange={(ev) => assignSection(e.id, ev.target.value)}
-                className="text-xs glass-strong rounded-lg px-2 py-1 focus:outline-none"
+                className="flex-1 min-w-0 w-full text-xs glass-strong rounded-lg px-2 py-1.5 focus:outline-none"
+                title="সেকশন"
               >
                 <option value="">সেকশন নেই</option>
                 {sections.map((s) => (
@@ -497,13 +509,13 @@ const AdminExams = () => {
           {filteredExams.length === 0 ? (
             <div className="glass-card-static p-12 text-center text-muted-foreground">কোনো পরীক্ষা পাওয়া যায়নি</div>
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
               {filteredExams.map(renderExamCard)}
             </div>
           )}
         </div>
       ) : activeFolder && activeFolderData ? (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
           {activeFolderData.items.map(renderExamCard)}
         </div>
       ) : (
@@ -511,28 +523,28 @@ const AdminExams = () => {
           <p className="text-xs text-muted-foreground mb-3">
             মোট {exams.length}টি পরীক্ষা • {folders.length}টি ফোল্ডার • সর্বশেষ আপডেট হওয়া পরীক্ষা আগে
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             {folders.map((folder) => {
               const isUnassigned = folder.name === UNASSIGNED_FOLDER;
               return (
                 <button
                   key={folder.name}
                   onClick={() => setActiveFolder(folder.name)}
-                  className="glass-card-static p-4 text-left hover:scale-[1.01] hover:border-primary/40 transition-all"
+                  className="glass-card-static p-3 sm:p-4 text-left hover:scale-[1.01] hover:border-primary/40 transition-all min-w-0"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 ${
                       isUnassigned ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"
                     }`}>
-                      <FolderOpen size={22} />
+                      <FolderOpen size={20} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-sm truncate">{folderTitle(folder.name)}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-[11px] sm:text-xs text-muted-foreground break-words">
                         {folder.count}টি পরীক্ষা{folder.latest ? ` • সর্বশেষ ${folder.latest}` : ""}
                       </p>
                     </div>
-                    <ChevronRight size={18} className="text-muted-foreground shrink-0" />
+                    <ChevronRight size={16} className="text-muted-foreground shrink-0 hidden sm:block" />
                   </div>
                 </button>
               );

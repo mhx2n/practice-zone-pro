@@ -87,14 +87,14 @@ const AdminSections = () => {
         <h2 className="text-sm font-semibold mb-3">নতুন সেকশন যোগ করুন</h2>
         <div className="space-y-3">
           <input type="text" placeholder="সেকশনের নাম (যেমন: ঢাকা বিশ্ববিদ্যালয়)" value={newName} onChange={(e) => setNewName(e.target.value)}
-            className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           <input type="text" placeholder="বর্ণনা" value={newDesc} onChange={(e) => setNewDesc(e.target.value)}
-            className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           <input type="text" placeholder="স্টাইলিশ ক্যাপশন (ঐচ্ছিক)" value={newCaption} onChange={(e) => setNewCaption(e.target.value)}
-            className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
-          <div className="flex items-center gap-3">
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-border hover:bg-muted cursor-pointer transition-colors">
-              <ImagePlus size={16} className="text-primary" /> ছবি যোগ করুন
+            className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-medium border border-border hover:bg-muted cursor-pointer transition-colors max-w-full">
+              <ImagePlus size={16} className="text-primary shrink-0" /> ছবি যোগ করুন
               <span className="text-[10px] text-muted-foreground opacity-70">(সেরা সাইজ: 1280×720px — 16:9, ≤১ MB, JPG/PNG)</span>
               <input type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) handleImageUpload(file, setNewImage); }} />
             </label>
@@ -115,20 +115,20 @@ const AdminSections = () => {
       {sections.length === 0 ? (
         <div className="glass-card-static p-12 text-center text-muted-foreground">কোনো সেকশন নেই। উপরে নতুন সেকশন তৈরি করুন।</div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
           {sections.map((s) => {
             const sectionExams = exams.filter((e) => e.sectionId === s.id);
             const isEditing = editId === s.id;
             return (
-              <div key={s.id} className="glass-card-static p-4">
-                <div className="flex items-start gap-3">
+              <div key={s.id} className="glass-card-static p-3 sm:p-4 min-w-0">
+                <div className="flex items-start gap-2 sm:gap-3">
                   <GripVertical size={16} className="text-muted-foreground mt-1 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     {isEditing ? (
                       <div className="space-y-2">
-                        <input value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full glass-strong rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="সেকশনের নাম" />
-                        <input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full glass-strong rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="বর্ণনা" />
-                        <input value={editCaption} onChange={(e) => setEditCaption(e.target.value)} className="w-full glass-strong rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder=" স্টাইলিশ ক্যাপশন" />
+                        <input value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="সেকশনের নাম" />
+                        <input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="বর্ণনা" />
+                        <input value={editCaption} onChange={(e) => setEditCaption(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder=" স্টাইলিশ ক্যাপশন" />
                         <div className="flex items-center gap-3">
                           <label className="inline-flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer">
                             <ImagePlus size={14} /> ছবি পরিবর্তন

@@ -31,6 +31,8 @@ const ExamsPage = () => {
   const matches = (title: string) => !search || title.toLowerCase().includes(search.toLowerCase());
   const passesDifficulty = (d: string) => difficulty === "all"|| d === difficulty;
 
+  // Every created section is always listed so a new section never looks missing.
+  // When a difficulty filter is active, only sections that match it are shown.
   const sectionGroups = sections
     .map((s) => ({
       section: s,
@@ -38,7 +40,7 @@ const ExamsPage = () => {
         allExams.filter((e) => e.sectionId === s.id && matches(e.title) && passesDifficulty(e.difficulty)),
       ),
     }))
-    .filter((g) => g.exams.length > 0)
+    .filter((g) => difficulty === "all" || g.exams.length > 0)
     .sort((a, b) => a.section.name.localeCompare(b.section.name, "bn", { numeric: true }));
 
   const openSection = sectionGroups.find((g) => g.section.id === openSectionId);
@@ -206,9 +208,16 @@ const ExamsPage = () => {
                 {openSection.section.description && <p className="text-xs text-muted-foreground mt-0.5">{openSection.section.description}</p>}
               </div>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
-              {openSection.exams.map((e) => <ExamCard key={e.id} exam={e} />)}
-            </div>
+            {openSection.exams.length === 0 ? (
+              <div className="glass-card-static p-10 text-center text-muted-foreground">
+                <p className="text-sm font-semibold mb-1">এই সেকশনে এখনো কোনো প্রকাশিত পরীক্ষা নেই</p>
+                <p className="text-xs">প্রশ্ন যোগ করার পর অ্যাডমিন প্যানেল থেকে পরীক্ষাটি প্রকাশ করুন।</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                {openSection.exams.map((e) => <ExamCard key={e.id} exam={e} />)}
+              </div>
+            )}
           </div>
         )
       )}
