@@ -178,8 +178,8 @@ const AdminSiteSettings = () => {
   };
 
   return (
-    <div className="animate-fade-in max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+    <div className="animate-fade-in w-full max-w-2xl mx-auto px-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className="text-xl font-bold"> সাইট কাস্টমাইজ</h1>
         <button onClick={save} disabled={saveMut.isPending} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all">
           <Save size={16} /> সেভ করুন
@@ -194,25 +194,25 @@ const AdminSiteSettings = () => {
               <label className="text-sm font-semibold">ব্র্যান্ড নাম</label>
               <input value={settings.brandName} onChange={(e) => update("brandName", e.target.value)}
                 placeholder="Target"
-                className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-semibold">ব্র্যান্ড ইমোজি/লোগো</label>
               <input value={settings.brandEmoji} onChange={(e) => update("brandEmoji", e.target.value)}
                 placeholder="🎯"
-                className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
             </div>
           </div>
           <div className="space-y-2">
             <label className="text-sm font-semibold">হিরো ট্যাগলাইন</label>
             <input value={settings.heroTagline} onChange={(e) => update("heroTagline", e.target.value)}
-              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
           <div className="space-y-2">
             <label className="text-sm font-semibold">হিরো সাবটাইটেল</label>
             <input value={settings.heroSubtitle || ""} onChange={(e) => update("heroSubtitle", e.target.value)}
               placeholder="ঐচ্ছিক"
-              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
         </div>
 
@@ -260,11 +260,11 @@ const AdminSiteSettings = () => {
                     </label>
                     <div className="space-y-2">
                       <input value={slide.title || ""} onChange={(e) => updateSlide(slide.id, { title: e.target.value })} placeholder="শিরোনাম (যেমন: নতুন ব্যাচ শুরু)"
-                        className="w-full glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
                       <input value={slide.subtitle || ""} onChange={(e) => updateSlide(slide.id, { subtitle: e.target.value })} placeholder="ছোট বর্ণনা (ঐচ্ছিক)"
-                        className="w-full glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
                       <input value={slide.link || ""} onChange={(e) => updateSlide(slide.id, { link: e.target.value })} placeholder="লিংক (ঐচ্ছিক): /exams বা https://..."
-                        className="w-full glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
                     </div>
                   </div>
                 </div>
@@ -278,19 +278,19 @@ const AdminSiteSettings = () => {
           <div className="space-y-2">
             <label className="text-sm font-semibold">শিরোনাম</label>
             <input value={settings.aboutTitle} onChange={(e) => update("aboutTitle", e.target.value)}
-              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
           <RichEditor label="বিবরণ" value={settings.aboutContent} onChange={(v) => update("aboutContent", v)} />
           <div className="space-y-2">
             <label className="text-sm font-semibold">বৈশিষ্ট্য শিরোনাম</label>
             <input value={settings.featuresTitle} onChange={(e) => update("featuresTitle", e.target.value)}
-              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
           <RichEditor label="বৈশিষ্ট্য তালিকা" value={settings.featuresContent} onChange={(v) => update("featuresContent", v)} />
           <div className="space-y-2">
             <label className="text-sm font-semibold">যোগাযোগ শিরোনাম</label>
             <input value={settings.contactTitle} onChange={(e) => update("contactTitle", e.target.value)}
-              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
           <RichEditor label="যোগাযোগ তথ্য" value={settings.contactContent} onChange={(v) => update("contactContent", v)} />
         </div>
@@ -300,7 +300,7 @@ const AdminSiteSettings = () => {
           <div className="space-y-2">
             <label className="text-sm font-semibold">ফুটার বিবরণ</label>
             <input value={settings.footerDescription} onChange={(e) => update("footerDescription", e.target.value)}
-              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-2">
@@ -309,7 +309,7 @@ const AdminSiteSettings = () => {
                 placeholder={String(new Date().getFullYear())}
                 value={settings.footerCopyrightYear || ""}
                 onChange={(e) => update("footerCopyrightYear", e.target.value)}
-                className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
               <p className="text-[11px] text-muted-foreground">খালি রাখলে স্বয়ংক্রিয়ভাবে বর্তমান সাল ব্যবহার হবে।</p>
             </div>
             <div className="space-y-2">
@@ -318,15 +318,15 @@ const AdminSiteSettings = () => {
                 placeholder="সকল স্বত্ব সংরক্ষিত"
                 value={settings.footerCopyrightText || ""}
                 onChange={(e) => update("footerCopyrightText", e.target.value)}
-                className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                className="w-full w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
             </div>
           </div>
           <div className="space-y-2">
             <label className="text-sm font-semibold">দ্রুত লিঙ্কসমূহ</label>
             {settings.footerLinks.map((link, i) => (
               <div key={i} className="flex gap-2 items-center">
-                <input placeholder="লেবেল" value={link.label} onChange={(e) => updateFooterLink(i, "label", e.target.value)} className="flex-1 glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none" />
-                <input placeholder="URL (/exams)" value={link.url} onChange={(e) => updateFooterLink(i, "url", e.target.value)} className="flex-1 glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none" />
+                <input placeholder="লেবেল" value={link.label} onChange={(e) => updateFooterLink(i, "label", e.target.value)} className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none" />
+                <input placeholder="URL (/exams)" value={link.url} onChange={(e) => updateFooterLink(i, "url", e.target.value)} className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none" />
                 <button onClick={() => removeFooterLink(i)} className="p-2 hover:bg-destructive/10 rounded-lg"><Trash2 size={14} className="text-destructive" /></button>
               </div>
             ))}
@@ -336,8 +336,8 @@ const AdminSiteSettings = () => {
             <label className="text-sm font-semibold">সোশ্যাল লিঙ্কসমূহ</label>
             {settings.socialLinks.map((link, i) => (
               <div key={i} className="flex gap-2 items-center">
-                <input placeholder="লেবেল (Telegram)" value={link.label} onChange={(e) => updateSocialLink(i, "label", e.target.value)} className="flex-1 glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none" />
-                <input placeholder="URL" value={link.url} onChange={(e) => updateSocialLink(i, "url", e.target.value)} className="flex-1 glass-strong rounded-lg px-3 py-2 text-sm focus:outline-none" />
+                <input placeholder="লেবেল (Telegram)" value={link.label} onChange={(e) => updateSocialLink(i, "label", e.target.value)} className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none" />
+                <input placeholder="URL" value={link.url} onChange={(e) => updateSocialLink(i, "url", e.target.value)} className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none" />
                 <button onClick={() => removeSocialLink(i)} className="p-2 hover:bg-destructive/10 rounded-lg"><Trash2 size={14} className="text-destructive" /></button>
               </div>
             ))}
@@ -365,7 +365,7 @@ const AdminSiteSettings = () => {
                         <div key={key} className="flex items-center gap-2">
                           <span className="text-xs text-muted-foreground w-32 shrink-0 truncate" title={key}>{key}</span>
                           <input value={uiLabels[key] || ""} placeholder={defaultLabels[key] || key} onChange={(e) => updateLabel(key, e.target.value)}
-                            className="flex-1 glass-strong rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
+                            className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary/30" />
                         </div>
                       ))}
                     </div>

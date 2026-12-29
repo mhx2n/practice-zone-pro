@@ -103,7 +103,7 @@ const Index = () => {
         </div>
       </section>
 
-      <div className="container space-y-10 pb-8">
+      <div className="container space-y-10 pb-28 md:pb-8">
         {settings.homeSlideshow && settings.homeSlideshow.length > 0 && (
           <section className="-mt-8 relative z-20">
             <HomeSlideshow slides={settings.homeSlideshow} />

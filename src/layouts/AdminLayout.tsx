@@ -41,6 +41,21 @@ const AdminLayout = () => {
     }
   }, [loading, user, navigate]);
 
+  // Close the mobile menu after navigation.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  // Lock page scroll while the mobile menu is open.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileOpen]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -81,7 +96,7 @@ const AdminLayout = () => {
       <header className="glass-nav fixed top-0 left-0 right-0 z-50 border-b border-border/50">
         <div className="flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
-            <button className="md:hidden p-1.5" onClick={() => setMobileOpen(!mobileOpen)}>
+            <button className="md:hidden p-2 -ml-1.5 rounded-lg hover:bg-muted/60" aria-label="মেনু" onClick={() => setMobileOpen(!mobileOpen)}>
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <Link to="/admin/dashboard" className="flex items-center gap-2 font-bold">
@@ -101,7 +116,7 @@ const AdminLayout = () => {
       </header>
 
       <div className="flex flex-1 pt-14">
-        <aside className="hidden md:flex flex-col w-56 glass-strong border-r border-border/50 p-4 gap-1 fixed top-14 bottom-0 overflow-y-auto">
+        <aside className="hidden md:flex flex-col w-56 glass-strong border-r border-border/50 p-4 gap-1 fixed top-14 bottom-0 left-0 overflow-y-auto">
           {navItems.map((item) => (
             <Link key={item.to} to={item.to}
               className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
@@ -119,27 +134,35 @@ const AdminLayout = () => {
         </aside>
 
         {mobileOpen && (
-          <div className="md:hidden fixed inset-0 z-40 bg-background/80 backdrop-blur-sm" onClick={() => setMobileOpen(false)}>
-            <aside className="w-64 h-full glass-strong p-4 pt-20 space-y-1 animate-fade-in" onClick={(e) => e.stopPropagation()}>
-              {navItems.map((item) => (
-                <Link key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                    isActive(item.to) ? "bg-primary text-primary-foreground": "text-muted-foreground hover:text-foreground hover:bg-muted"
-                  }`}>
-                  <item.icon size={16} />
-                  <span className="flex-1">{item.label}</span>
-                  {item.badge === "reports" && pendingReports > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground min-w-[18px] text-center">
-                      {pendingReports}
-                    </span>
-                  )}
-                </Link>
-              ))}
+          <div className="md:hidden fixed inset-0 z-[60] bg-background/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)}>
+            <aside className="h-[100dvh] w-[85vw] max-w-xs bg-card shadow-2xl flex flex-col animate-fade-in" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between h-14 px-4 border-b border-border/60 shrink-0">
+                <span className="text-sm font-bold">মেনু</span>
+                <button onClick={() => setMobileOpen(false)} aria-label="মেনু বন্ধ করুন" className="p-2 rounded-lg hover:bg-muted transition-colors">
+                  <X size={20} />
+                </button>
+              </div>
+              <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1">
+                {navItems.map((item) => (
+                  <Link key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm font-medium transition-all ${
+                      isActive(item.to) ? "bg-primary text-primary-foreground": "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    }`}>
+                    <item.icon size={16} className="shrink-0" />
+                    <span className="flex-1">{item.label}</span>
+                    {item.badge === "reports" && pendingReports > 0 && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-destructive text-destructive-foreground min-w-[18px] text-center">
+                        {pendingReports}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </nav>
             </aside>
           </div>
         )}
 
-        <main className="flex-1 md:ml-56 p-4 md:p-6">
+        <main className="flex-1 min-w-0 md:ml-56 p-3 sm:p-4 md:p-6">
           <Outlet />
         </main>
       </div>

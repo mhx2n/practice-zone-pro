@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { useReminders } from "@/hooks/useSupabaseData";
 import { Reminder } from "@/lib/types";
 import { Bell, X, ChevronDown, ChevronUp } from "lucide-react";
+import { floatingTransition, useHideOnScroll } from "@/hooks/useHideOnScroll";
 
 function getTimeLeft(target: string) {
   const diff = new Date(target).getTime() - Date.now();
@@ -26,6 +27,7 @@ const ReminderWidget = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [, setTick] = useState(0);
+  const hidden = useHideOnScroll();
 
   // Countdown tick
   useEffect(() => {
@@ -40,7 +42,7 @@ const ReminderWidget = () => {
   if (visible.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-1.5 max-w-[220px] md:max-w-[280px]">
+    <div className={`fixed bottom-4 right-4 z-40 flex flex-col items-end gap-1.5 max-w-[220px] md:max-w-[280px] ${floatingTransition(hidden)}`}>
       <button
         onClick={() => setCollapsed(!collapsed)}
         className="flex items-center gap-1 px-2.5 py-1.5 md:px-3 md:py-2 rounded-full bg-primary text-primary-foreground text-[10px] md:text-xs font-medium shadow-lg hover:shadow-xl transition-all"

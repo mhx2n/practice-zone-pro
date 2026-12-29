@@ -2,10 +2,12 @@ import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { GeneralAIChatModal } from "./GeneralAIChatModal";
+import { floatingTransition, useHideOnScroll } from "@/hooks/useHideOnScroll";
 
 export function FloatingAIButton() {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
+  const hidden = useHideOnScroll();
 
   // পরীক্ষা চলাকালে AI বাটন লুকিয়ে রাখো (চিটিং প্রতিরোধের জন্য)
   const isExamPage = location.pathname.includes('/exam-attempt') || 
@@ -19,7 +21,7 @@ export function FloatingAIButton() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-20 left-4 z-50 w-12 h-12 rounded-full bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-xl hover:shadow-primary/40 hover:scale-105 transition-all duration-300 flex items-center justify-center group"
+        className={`fixed bottom-4 md:bottom-5 left-4 md:left-5 z-50 w-12 h-12 rounded-full bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-xl hover:shadow-primary/40 hover:scale-105 flex items-center justify-center group ${floatingTransition(hidden)}`}
         title="AI শিক্ষা সহায়ক"
       >
         <MessageCircle size={18} className="group-hover:scale-110 transition-transform" />

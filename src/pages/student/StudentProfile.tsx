@@ -71,11 +71,14 @@ const StudentProfile = () => {
     }));
   }, [validResults]);
 
+  const pieTotal = totals.correct + totals.wrong + totals.skipped;
   const pieData = [
     { name: "সঠিক", value: totals.correct, color: "hsl(var(--success))"},
     { name: "ভুল", value: totals.wrong, color: "hsl(var(--destructive))"},
     { name: "ছাড়া", value: totals.skipped, color: "hsl(var(--muted-foreground))"},
-  ].filter((x) => x.value > 0);
+  ]
+    .filter((x) => x.value > 0)
+    .map((x) => ({ ...x, pct: pieTotal > 0 ? Math.round((x.value / pieTotal) * 100) : 0 }));
 
   const submittedLive = liveStats.filter((p) => p.status === "submitted");
   const liveAvg = submittedLive.length ? Math.round(submittedLive.reduce((s, p) => s + (p.percentage || 0), 0) / submittedLive.length) : 0;
@@ -224,29 +227,70 @@ const StudentProfile = () => {
           {trendData.length > 1 && (
             <div className="glass-card-static p-4">
               <h3 className="text-sm font-bold mb-2 flex items-center gap-2"><TrendingUp size={14} className="text-primary" /> পারফরম্যান্স ট্রেন্ড</h3>
-              <ResponsiveContainer width="100%" height={180}>
-                <LineChart data={trendData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="idx" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                  <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
-                  <Line type="monotone" dataKey="pct" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
-                </LineChart>
-              </ResponsiveContainer>
+              <div className="h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trendData} margin={{ top: 10, right: 14, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="idx" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                    <Tooltip formatter={(v: any) => [`${v}%`, "স্কোর"]} contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                    <Line type="monotone" dataKey="pct" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
           {pieData.length > 0 && (
             <div className="glass-card-static p-4">
               <h3 className="text-sm font-bold mb-2 flex items-center gap-2"><Target size={14} className="text-primary" /> উত্তর বিশ্লেষণ</h3>
-              <ResponsiveContainer width="100%" height={180}>
-                <PieChart>
-                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label={{ fontSize: 10 }}>
-                    {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                </PieChart>
-              </ResponsiveContainer>
+              <div className="h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart margin={{ top: 18, right: 18, bottom: 18, left: 18 }}>
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius="68%"
+                      paddingAngle={2}
+                      labelLine={false}
+                      label={(props: any) => (
+                        <text
+                          x={props.x}
+                          y={props.y}
+                          textAnchor={props.textAnchor}
+                          dominantBaseline="central"
+                          fontSize={11}
+                          fontWeight={700}
+                          fill="hsl(var(--foreground))"
+                        >
+                          {Number(props.value).toLocaleString("bn-BD")}
+                        </text>
+                      )}
+                    >
+                      {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                    </Pie>
+                    <Tooltip
+                      formatter={(v: any, name: any) => {
+                        const item = pieData.find((d) => d.name === name);
+                        return [`${Number(v).toLocaleString("bn-BD")} (${item?.pct ?? 0}%)`, name];
+                      }}
+                      contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-3 gap-2 mt-2">
+                {pieData.map((d) => (
+                  <div key={d.name} className="rounded-xl border border-border/60 bg-background/60 px-2 py-2 text-center">
+                    <span className="mx-auto mb-1 block w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
+                    <p className="text-[11px] text-muted-foreground">{d.name}</p>
+                    <p className="text-base font-bold leading-tight tabular-nums">{d.value.toLocaleString("bn-BD")}</p>
+                    <p className="text-[10px] text-muted-foreground tabular-nums">{d.pct.toLocaleString("bn-BD")}%</p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

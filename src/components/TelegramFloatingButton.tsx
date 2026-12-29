@@ -1,10 +1,12 @@
 import { useLocation } from "react-router-dom";
 import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 import telegramLogo from "@/assets/telegram-logo.jpg";
+import { floatingTransition, useHideOnScroll } from "@/hooks/useHideOnScroll";
 
 const TelegramFloatingButton = () => {
   const location = useLocation();
   const settings = useSiteSettingsContext();
+  const hidden = useHideOnScroll();
   
   // Find Telegram link from socialLinks
   const telegramLink = settings.socialLinks?.find(
@@ -20,7 +22,7 @@ const TelegramFloatingButton = () => {
       href={telegramLink.url}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-6 left-6 z-50 group"
+      className={`fixed bottom-[8.25rem] md:bottom-6 left-4 md:left-6 z-50 group ${floatingTransition(hidden)}`}
       title="Join Telegram Channel"
     >
       <div className="w-10 h-10 md:w-14 md:h-14 rounded-full overflow-hidden shadow-lg ring-2 ring-primary/30 hover:ring-primary/60 hover:scale-110 transition-all duration-300 animate-fade-in">
