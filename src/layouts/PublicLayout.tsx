@@ -23,12 +23,12 @@ const PublicLayout = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <EventBannerDisplay />
+      {isHome && <EventBannerDisplay />}
       <main className="flex-1">
         <Outlet />
       </main>
-      <ReminderWidget />
-      <TelegramFloatingButton />
+      {isHome && <ReminderWidget />}
+      {isHome && <TelegramFloatingButton />}
       {isHome && <VisitorCounter />}
       {isHome ? (
         <Footer />

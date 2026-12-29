@@ -1,7 +1,9 @@
+import { useLocation } from "react-router-dom";
 import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 import telegramLogo from "@/assets/telegram-logo.jpg";
 
 const TelegramFloatingButton = () => {
+  const location = useLocation();
   const settings = useSiteSettingsContext();
   
   // Find Telegram link from socialLinks
@@ -9,6 +11,8 @@ const TelegramFloatingButton = () => {
     (link) => link.label?.toLowerCase().includes("telegram") || link.url?.toLowerCase().includes("t.me")
   );
 
+  // Only show on the home page. Never during exams or on other pages.
+  if (location.pathname !== "/") return null;
   if (!telegramLink?.url) return null;
 
   return (

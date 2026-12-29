@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { useEventBanners } from "@/hooks/useSupabaseData";
 import { X } from "lucide-react";
 
@@ -15,6 +16,7 @@ function formatCountdown(ms: number): string {
 }
 
 const EventBannerDisplay = () => {
+  const location = useLocation();
   const { data: allBanners } = useEventBanners();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [, setTick] = useState(0);
@@ -26,6 +28,8 @@ const EventBannerDisplay = () => {
 
   const banners = (allBanners || []).filter((b) => b.active && new Date(b.targetDate).getTime() > Date.now());
   const visible = banners.filter((b) => !dismissed.has(b.id));
+  // Only show on the home page. Never during exams or on other pages.
+  if (location.pathname !== "/") return null;
   if (visible.length === 0) return null;
 
   return (

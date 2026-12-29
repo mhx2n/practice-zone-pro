@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { useReminders } from "@/hooks/useSupabaseData";
 import { Reminder } from "@/lib/types";
 import { Bell, X, ChevronDown, ChevronUp } from "lucide-react";
@@ -20,6 +21,7 @@ function formatCountdown(t: { days: number; hours: number; mins: number; secs: n
 }
 
 const ReminderWidget = () => {
+  const location = useLocation();
   const { data: allReminders } = useReminders();
   const [collapsed, setCollapsed] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
@@ -33,6 +35,8 @@ const ReminderWidget = () => {
 
   const reminders = (allReminders || []).filter((r) => new Date(r.targetDate).getTime() > Date.now());
   const visible = reminders.filter((r) => !dismissed.has(r.id));
+  // Only show on the home page. Never during exams or on other pages.
+  if (location.pathname !== "/") return null;
   if (visible.length === 0) return null;
 
   return (
