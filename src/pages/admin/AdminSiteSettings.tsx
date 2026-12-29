@@ -1,41 +1,94 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSiteSettings, useSaveSiteSettings } from "@/hooks/useSupabaseData";
 import { SiteSettings } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { Save, Plus, Trash2, Bold, Italic, Link as LinkIcon, List, ChevronDown, ChevronRight } from "lucide-react";
 import { defaultLabels } from "@/lib/labels";
+import { linkifyHtml } from "@/lib/linkify";
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const RichEditor = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => {
-  const execCmd = (cmd: string, val?: string) => document.execCommand(cmd, false, val);
-  const insertLink = () => { const url = prompt("লিঙ্ক URL দিন:"); if (url) execCmd("createLink", url); };
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  // Sync only when the value comes from outside (for example after loading settings).
+  // While typing we do not rewrite the DOM, so the cursor never jumps.
+  useEffect(() => {
+    const el = editorRef.current;
+    if (el && el.innerHTML !== (value || "")) el.innerHTML = value || "";
+  }, [value]);
+
+  const emit = () => { if (editorRef.current) onChange(editorRef.current.innerHTML); };
+  const execCmd = (cmd: string, val?: string) => {
+    editorRef.current?.focus();
+    document.execCommand(cmd, false, val);
+    emit();
+  };
+  const insertLink = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
+    const inside = !!savedRange && editor.contains(savedRange.commonAncestorContainer);
+    const selectedText = inside ? (savedRange?.toString() || "").trim() : "";
+    const urlInput = prompt(selectedText ? `"${selectedText}" লেখাটিতে কোন লিংক বসবে? (URL দিন)` : "লিঙ্ক URL দিন:");
+    if (!urlInput || !urlInput.trim()) return;
+    const url = /^https?:\/\//i.test(urlInput.trim()) ? urlInput.trim() : `https://${urlInput.trim()}`;
+    editor.focus();
+    if (savedRange) { selection?.removeAllRanges(); selection?.addRange(savedRange); }
+    if (selectedText && !/^https?:\/\//i.test(selectedText)) {
+      document.execCommand("createLink", false, url);
+      editor.querySelectorAll("a").forEach((a) => {
+        if (a.getAttribute("href") === url) {
+          a.setAttribute("target", "_blank");
+          a.setAttribute("rel", "noopener noreferrer");
+        }
+      });
+    } else {
+      const linkText = prompt("লিংকে যে লেখা দেখাবে (খালি রাখলে URL দেখাবে):", selectedText || url);
+      const text = (linkText || "").trim() || url;
+      document.execCommand("insertHTML", false, `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>&nbsp;`);
+    }
+    emit();
+  };
 
   return (
     <div className="space-y-2">
       <label className="text-sm font-semibold">{label}</label>
       <div className="border border-border rounded-xl overflow-hidden">
         <div className="flex items-center gap-1 p-2 border-b border-border bg-muted/30 flex-wrap">
-          <button type="button" onClick={() => execCmd("bold")} className="p-1.5 rounded hover:bg-muted transition-colors"><Bold size={14} /></button>
-          <button type="button" onClick={() => execCmd("italic")} className="p-1.5 rounded hover:bg-muted transition-colors"><Italic size={14} /></button>
-          <button type="button" onClick={insertLink} className="p-1.5 rounded hover:bg-muted transition-colors"><LinkIcon size={14} /></button>
-          <button type="button" onClick={() => execCmd("insertUnorderedList")} className="p-1.5 rounded hover:bg-muted transition-colors"><List size={14} /></button>
-          <select onChange={(e) => { if (e.target.value) execCmd("fontSize", e.target.value); }} className="text-xs bg-transparent border border-border rounded px-1 py-1" defaultValue="">
-            <option value=""disabled>সাইজ</option>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd("bold")} className="p-1.5 rounded hover:bg-muted transition-colors" title="বোল্ড"><Bold size={14} /></button>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd("italic")} className="p-1.5 rounded hover:bg-muted transition-colors" title="ইটালিক"><Italic size={14} /></button>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={insertLink} className="p-1.5 rounded hover:bg-muted transition-colors" title="লিংক বসান (Ctrl+K)"><LinkIcon size={14} /></button>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd("insertUnorderedList")} className="p-1.5 rounded hover:bg-muted transition-colors" title="তালিকা"><List size={14} /></button>
+          <select onMouseDown={(e) => e.stopPropagation()} onChange={(e) => { if (e.target.value) execCmd("fontSize", e.target.value); }} className="text-xs bg-transparent border border-border rounded px-1 py-1" defaultValue="">
+            <option value="" disabled>সাইজ</option>
             <option value="1">ছোট</option>
             <option value="3">স্বাভাবিক</option>
             <option value="5">বড়</option>
             <option value="7">অনেক বড়</option>
           </select>
+          <span className="text-[10px] text-muted-foreground ml-auto">লিংক: লেখা সিলেক্ট করে লিংক বাটন বা Ctrl+K</span>
         </div>
-        <div contentEditable className="p-3 min-h-[100px] text-sm focus:outline-none prose prose-sm max-w-none"
-          dangerouslySetInnerHTML={{ __html: value }} onBlur={(e) => onChange(e.currentTarget.innerHTML)} />
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          className="p-3 min-h-[100px] text-sm focus:outline-none prose prose-sm max-w-none"
+          onInput={emit}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); insertLink(); }
+          }}
+        />
       </div>
     </div>
   );
 };
 
 const labelGroups: { title: string; keys: string[] }[] = [
-  { title: "নেভিগেশন", keys: ["navHome", "navExams", "navResults", "navNotices", "navProfile", "navAbout"] },
-  { title: "হোমপেজ", keys: ["searchPlaceholder", "ctaExams", "ctaResults", "statTotalExams", "statSubjects", "statPractice", "statNotices", "recentResults", "viewAll", "noticeBoard", "featuredExams", "allExams", "viewMore", "pinned"] },
+  { title: "নেভিগেশন", keys: ["navHome", "navExams", "navLive", "navResults", "navNotices", "navProfile", "navAbout"] },
+  { title: "হোমপেজ", keys: ["searchPlaceholder", "ctaExams", "ctaResults", "statTotalExams", "statTotalQuestions", "statSubjects", "statPractice", "statNotices", "recentResults", "viewAll", "noticeBoard", "featuredExams", "allExams", "viewMore", "pinned", "wrongAnswersBank"] },
   { title: "পরীক্ষা", keys: ["examsPageTitle", "tabSections", "tabSubjects", "searchHint", "allSubjects", "diffAll", "diffEasy", "diffMedium", "diffHard", "noSections", "noExams", "examCount", "viewSection", "startExam", "questions", "minutes"] },
   { title: "ফুটার", keys: ["quickLinks", "contact", "allRightsReserved"] },
   { title: "অন্যান্য", keys: ["resultsTitle", "noticesTitle"] },
@@ -68,8 +121,18 @@ const AdminSiteSettings = () => {
   };
 
   const save = () => {
-    saveMut.mutate(settings, {
-      onSuccess: () => toast({ title: "সেটিংস সেভ হয়েছে " }),
+    // Make sure plain URLs inside the rich text fields become clickable links too.
+    const prepared: SiteSettings = {
+      ...settings,
+      aboutContent: linkifyHtml(settings.aboutContent),
+      featuresContent: linkifyHtml(settings.featuresContent),
+      contactContent: linkifyHtml(settings.contactContent),
+    };
+    saveMut.mutate(prepared, {
+      onSuccess: () => {
+        setSettings(prepared);
+        toast({ title: "সেটিংস সেভ হয়েছে " });
+      },
     });
   };
 
@@ -96,6 +159,35 @@ const AdminSiteSettings = () => {
       </div>
 
       <div className="space-y-6">
+        <div className="glass-card-static p-5 space-y-4">
+          <h2 className="text-sm font-bold"> ব্র্যান্ড ও হিরো</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <label className="text-sm font-semibold">ব্র্যান্ড নাম</label>
+              <input value={settings.brandName} onChange={(e) => update("brandName", e.target.value)}
+                placeholder="Target"
+                className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-semibold">ব্র্যান্ড ইমোজি/লোগো</label>
+              <input value={settings.brandEmoji} onChange={(e) => update("brandEmoji", e.target.value)}
+                placeholder="🎯"
+                className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-semibold">হিরো ট্যাগলাইন</label>
+            <input value={settings.heroTagline} onChange={(e) => update("heroTagline", e.target.value)}
+              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          </div>
+          <div className="space-y-2">
+            <label className="text-sm font-semibold">হিরো সাবটাইটেল</label>
+            <input value={settings.heroSubtitle || ""} onChange={(e) => update("heroSubtitle", e.target.value)}
+              placeholder="ঐচ্ছিক"
+              className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          </div>
+        </div>
+
         <div className="glass-card-static p-5 space-y-4">
           <h2 className="text-sm font-bold"> আমাদের সম্পর্কে পেজ</h2>
           <div className="space-y-2">

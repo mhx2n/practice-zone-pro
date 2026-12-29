@@ -1,7 +1,8 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { useExamsWithQuestions, useSections, useDeleteExam, useUpdateExamField, useUpsertExam } from "@/hooks/useSupabaseData";
+import { useSubjectRows } from "@/hooks/useCurriculum";
 import { Exam, Question } from "@/lib/types";
-import { Eye, EyeOff, Trash2, FolderOpen, Pencil, Lock, BookOpen, X, Check, Layers, Crown } from "lucide-react";
+import { Eye, EyeOff, Trash2, FolderOpen, Pencil, Lock, BookOpen, X, Check, Layers, Crown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import QuestionEditor from "@/components/QuestionEditor";
 const ExamPdfExporter = lazy(() => import("@/components/ExamPdfExporter"));
@@ -9,9 +10,16 @@ import { FileDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchExamById } from "@/lib/api";
 
+const UNASSIGNED_FOLDER = "__unassigned__";
+const UNASSIGNED_LABEL = "সব আনসিলেক্টেড পরীক্ষা";
+
+const latestFirst = (a: Exam, b: Exam) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+const folderKeyOf = (exam: Exam) => (exam.subject || "").trim() || UNASSIGNED_FOLDER;
+
 const AdminExams = () => {
   const { data: exams = [], isLoading, isError: examsError, refetch: refetchExams } = useExamsWithQuestions();
   const { data: sections = [] } = useSections();
+  const { data: subjectRows = [] } = useSubjectRows();
   const deleteExamMut = useDeleteExam();
   const updateFieldMut = useUpdateExamField();
   const upsertExam = useUpsertExam();
@@ -26,6 +34,7 @@ const AdminExams = () => {
   const [examPremiumMap, setExamPremiumMap] = useState<Record<string, string[]>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
+  const [activeFolder, setActiveFolder] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -53,12 +62,56 @@ const AdminExams = () => {
     }
   };
 
-  const filteredExams = exams.filter((e) =>
-    e.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    e.subject?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Subject folders: one folder per subject + one folder for exams without a subject.
+  // Inside every folder exams are ordered by latest first.
+  const folders = useMemo(() => {
+    const map = new Map<string, Exam[]>();
+    [...exams].sort(latestFirst).forEach((exam) => {
+      const key = folderKeyOf(exam);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(exam);
+    });
+    return Array.from(map.entries())
+      .map(([name, items]) => ({
+        name,
+        items,
+        count: items.length,
+        latest: items[0]?.createdAt || "",
+      }))
+      .sort((a, b) => {
+        if (a.name === UNASSIGNED_FOLDER) return 1;
+        if (b.name === UNASSIGNED_FOLDER) return -1;
+        return a.name.localeCompare(b.name, "bn");
+      });
+  }, [exams]);
 
-  const sorted = [...filteredExams].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const subjectOptions = useMemo(() => {
+    const set = new Set<string>();
+    subjectRows.forEach((s) => { if (s.name?.trim()) set.add(s.name.trim()); });
+    exams.forEach((e) => { if (e.subject?.trim()) set.add(e.subject.trim()); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "bn"));
+  }, [subjectRows, exams]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = normalizedQuery.length > 0;
+
+  const filteredExams = useMemo(() => {
+    if (!isSearching) return [];
+    return [...exams]
+      .filter((e) =>
+        e.title.toLowerCase().includes(normalizedQuery) ||
+        (e.subject || "").toLowerCase().includes(normalizedQuery),
+      )
+      .sort(latestFirst);
+  }, [exams, normalizedQuery, isSearching]);
+
+  const activeFolderData = activeFolder ? folders.find((f) => f.name === activeFolder) : undefined;
+  // If the open folder no longer has exams (for example after moving all exams), go back to the folder list.
+  useEffect(() => {
+    if (activeFolder && !activeFolderData) setActiveFolder(null);
+  }, [activeFolder, activeFolderData]);
+
+  const folderTitle = (name: string) => (name === UNASSIGNED_FOLDER ? UNASSIGNED_LABEL : name);
 
   const openQuestionEditor = async (exam: Exam) => {
     setLoadingEditId(exam.id);
@@ -79,7 +132,7 @@ const AdminExams = () => {
 
   const togglePublish = (examId: string, current: boolean) => {
     updateFieldMut.mutate({ id: examId, field: "published", value: !current }, {
-      onSuccess: () => toast({ title: current ? "অপ্রকাশিত হয়েছে": "প্রকাশিত হয়েছে" }),
+      onSuccess: () => toast({ title: current ? "অপ্রকাশিত হয়েছে" : "প্রকাশিত হয়েছে" }),
     });
   };
 
@@ -95,6 +148,12 @@ const AdminExams = () => {
     });
   };
 
+  const moveToSubjectFolder = (examId: string, subject: string) => {
+    updateFieldMut.mutate({ id: examId, field: "subject", value: subject }, {
+      onSuccess: () => toast({ title: "সাবজেক্ট ফোল্ডার আপডেট হয়েছে" }),
+    });
+  };
+
   const getExamSubjects = (exam: Exam) => {
     return [...new Set(exam.questions.map((q) => q.section).filter(Boolean))];
   };
@@ -104,7 +163,7 @@ const AdminExams = () => {
     const updated = current.includes(subject)
       ? current.filter((s) => s !== subject)
       : [...current, subject];
-    
+
     const updatedExam = { ...exam, mandatorySubjects: updated };
     upsertExam.mutate(updatedExam, {
       onSuccess: () => toast({ title: "বাধ্যতামূলক বিষয় আপডেট হয়েছে" }),
@@ -113,10 +172,8 @@ const AdminExams = () => {
 
   // Initialize range inputs from existing question sections
   const initRangeInputs = (exam: Exam) => {
-    const subjects = [...new Set(exam.questions.map((q) => q.section).filter(Boolean))];
     const ranges: { from: number; to: number; subject: string }[] = [];
-    
-    // Detect existing ranges
+
     let currentSubject = "";
     let rangeStart = 0;
     exam.questions.forEach((q, i) => {
@@ -131,18 +188,18 @@ const AdminExams = () => {
     if (currentSubject) {
       ranges.push({ from: rangeStart + 1, to: exam.questions.length, subject: currentSubject });
     }
-    
+
     if (ranges.length === 0) {
       ranges.push({ from: 1, to: exam.questions.length, subject: "" });
     }
-    
+
     setRangeInputs((prev) => ({ ...prev, [exam.id]: ranges }));
   };
 
   const addRange = (examId: string) => {
     setRangeInputs((prev) => ({
       ...prev,
-      [examId]: [...(prev[examId] || []), { from: 1, to: 1, subject: ""}],
+      [examId]: [...(prev[examId] || []), { from: 1, to: 1, subject: "" }],
     }));
   };
 
@@ -164,7 +221,6 @@ const AdminExams = () => {
     const ranges = rangeInputs[exam.id] || [];
     if (ranges.length === 0) return;
 
-    // Validate ranges
     for (const r of ranges) {
       if (!r.subject.trim()) {
         toast({ title: "ত্রুটি", description: "সব রেঞ্জে বিষয়ের নাম দিন", variant: "destructive" });
@@ -192,6 +248,203 @@ const AdminExams = () => {
     });
   };
 
+  const renderExamCard = (e: Exam) => {
+    const section = sections.find((s) => s.id === e.sectionId);
+    const examSubjects = getExamSubjects(e);
+    const hasMultipleSubjects = examSubjects.length > 1;
+    const isEditingMandatory = editingMandatory === e.id;
+
+    return (
+      <div key={e.id} className="glass-card-static p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-sm truncate">{e.title}</h3>
+            <p className="text-xs text-muted-foreground">
+              {e.subject || "সাবজেক্ট ছাড়া"} • {e.questionCount || e.questions.length} প্রশ্ন • {e.createdAt}
+              {section && <span className="text-primary"> •  {section.name}</span>}
+            </p>
+            {hasMultipleSubjects && (
+              <div className="flex flex-wrap gap-1 mt-1">
+                {examSubjects.map((s) => (
+                  <span key={s} className={`text-[10px] px-2 py-0.5 rounded-full ${
+                    (e.mandatorySubjects || []).includes(s)
+                      ? "bg-primary/15 text-primary font-medium"
+                      : "bg-muted text-muted-foreground"
+                  }`}>
+                    {(e.mandatorySubjects || []).includes(s) && " "}{s} ({e.questions.filter((q) => q.section === s).length})
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <span className={`text-xs px-2 py-0.5 rounded-full ${e.published ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
+            {e.published ? "প্রকাশিত" : "অপ্রকাশিত"}
+          </span>
+          <button onClick={() => {
+            if (editingRanges === e.id) { setEditingRanges(null); }
+            else { setEditingRanges(e.id); initRangeInputs(e); }
+          }} className="p-2 rounded-lg hover:bg-accent/10 transition-colors" title="বিষয় রেঞ্জ">
+            <Layers size={16} className={editingRanges === e.id ? "text-primary" : "text-muted-foreground"} />
+          </button>
+          {hasMultipleSubjects && (
+            <button onClick={() => setEditingMandatory(isEditingMandatory ? null : e.id)} className="p-2 rounded-lg hover:bg-accent/10 transition-colors" title="বাধ্যতামূলক বিষয়">
+              <Lock size={16} className={isEditingMandatory ? "text-primary" : "text-muted-foreground"} />
+            </button>
+          )}
+          <button onClick={() => openQuestionEditor(e)} disabled={loadingEditId === e.id} className="p-2 rounded-lg hover:bg-primary/10 transition-colors disabled:opacity-50" title="প্রশ্ন সম্পাদনা">
+            <Pencil size={16} className={loadingEditId === e.id ? "text-muted-foreground animate-pulse" : "text-primary"} />
+          </button>
+          <button onClick={() => setPdfExam(e)} className="p-2 rounded-lg hover:bg-primary/10 transition-colors" title="PDF এক্সপোর্ট">
+            <FileDown size={16} className="text-primary" />
+          </button>
+          <button onClick={() => setPremiumExam(premiumExam?.id === e.id ? null : e)} className="p-2 rounded-lg hover:bg-warning/10 transition-colors" title="প্রিমিয়াম ব্যাচ অ্যাক্সেস">
+            <Crown size={16} className={(examPremiumMap[e.id]?.length || 0) > 0 ? "text-warning" : "text-muted-foreground"} />
+          </button>
+          <button onClick={() => togglePublish(e.id, e.published)} className="p-2 rounded-lg hover:bg-muted transition-colors">
+            {e.published ? <Eye size={16} className="text-success" /> : <EyeOff size={16} className="text-muted-foreground" />}
+          </button>
+          <button onClick={() => deleteExam(e.id)} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors">
+            <Trash2 size={16} className="text-destructive" />
+          </button>
+        </div>
+
+        {/* Subject folder selector */}
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <FolderOpen size={14} className="text-muted-foreground" />
+            <select
+              value={e.subject || ""}
+              onChange={(ev) => moveToSubjectFolder(e.id, ev.target.value)}
+              className="text-xs glass-strong rounded-lg px-2 py-1 focus:outline-none"
+              title="সাবজেক্ট ফোল্ডার"
+            >
+              <option value="">{UNASSIGNED_LABEL}</option>
+              {subjectOptions.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+              {e.subject && !subjectOptions.includes(e.subject) && (
+                <option value={e.subject}>{e.subject}</option>
+              )}
+            </select>
+          </div>
+          {sections.length > 0 && (
+            <div className="flex items-center gap-2">
+              <BookOpen size={14} className="text-muted-foreground" />
+              <select
+                value={e.sectionId || ""}
+                onChange={(ev) => assignSection(e.id, ev.target.value)}
+                className="text-xs glass-strong rounded-lg px-2 py-1 focus:outline-none"
+              >
+                <option value="">সেকশন নেই</option>
+                {sections.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Mandatory subject editor */}
+        {isEditingMandatory && hasMultipleSubjects && (
+          <div className="mt-3 p-3 bg-accent/5 rounded-xl border border-accent/20">
+            <p className="text-xs font-semibold mb-2"> বাধ্যতামূলক বিষয় নির্বাচন করুন:</p>
+            <div className="flex flex-wrap gap-2">
+              {examSubjects.map((s) => {
+                const isMandatory = (e.mandatorySubjects || []).includes(s);
+                return (
+                  <button
+                    key={s}
+                    onClick={() => toggleMandatorySubject(e, s)}
+                    className={`inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-full transition-all ${
+                      isMandatory
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    {isMandatory ? <Check size={12} /> : <X size={12} />}
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2">বাধ্যতামূলক বিষয়গুলো স্টুডেন্টরা বাদ দিতে পারবে না</p>
+          </div>
+        )}
+
+        {/* Subject range editor */}
+        {editingRanges === e.id && (
+          <div className="mt-3 p-3 bg-accent/5 rounded-xl border border-accent/20">
+            <p className="text-xs font-semibold mb-2"> প্রশ্ন সিরিয়াল অনুযায়ী বিষয় ভাগ করুন (মোট {e.questions.length} প্রশ্ন)</p>
+            <div className="space-y-2">
+              {(rangeInputs[e.id] || []).map((r, ri) => (
+                <div key={ri} className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="number" min={1} max={e.questions.length}
+                    value={r.from}
+                    onChange={(ev) => updateRange(e.id, ri, "from", Number(ev.target.value))}
+                    className="w-16 glass-strong rounded-lg px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-1 focus:ring-primary/30"
+                    placeholder="থেকে"
+                  />
+                  <span className="text-xs text-muted-foreground">থেকে</span>
+                  <input
+                    type="number" min={1} max={e.questions.length}
+                    value={r.to}
+                    onChange={(ev) => updateRange(e.id, ri, "to", Number(ev.target.value))}
+                    className="w-16 glass-strong rounded-lg px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-1 focus:ring-primary/30"
+                    placeholder="পর্যন্ত"
+                  />
+                  <span className="text-xs text-muted-foreground">→</span>
+                  <input
+                    value={r.subject}
+                    onChange={(ev) => updateRange(e.id, ri, "subject", ev.target.value)}
+                    className="flex-1 min-w-[100px] glass-strong rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
+                    placeholder="বিষয়ের নাম"
+                  />
+                  <button onClick={() => removeRange(e.id, ri)} className="p-1 rounded hover:bg-destructive/10">
+                    <X size={14} className="text-destructive" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button onClick={() => addRange(e.id)} className="text-xs px-3 py-1.5 rounded-lg bg-muted hover:bg-muted/80 transition-all">
+                + রেঞ্জ যোগ করুন
+              </button>
+              <button onClick={() => applyRanges(e)} className="text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-all">
+                 প্রয়োগ করুন
+              </button>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2">
+              উদাহরণ: ১-৩০ → পদার্থ, ৩১-৬০ → রসায়ন, ৬১-৯০ → জীববিজ্ঞান
+            </p>
+          </div>
+        )}
+
+        {premiumExam?.id === e.id && (
+          <div className="mt-3 p-3 bg-warning/5 rounded-xl border border-warning/20">
+            <p className="text-xs font-semibold mb-2 flex items-center gap-1.5"><Crown size={12} className="text-warning" /> প্রিমিয়াম ব্যাচ অ্যাক্সেস</p>
+            <p className="text-[11px] text-muted-foreground mb-2">কোনো ব্যাচ সিলেক্ট না করলে সবাই দেখবে। সিলেক্ট করলে শুধু সেই ব্যাচের সদস্যরাই এই পরীক্ষা দিতে পারবে।</p>
+            {premiumBatches.length === 0 ? (
+              <p className="text-xs text-muted-foreground">আগে "প্রিমিয়াম ব্যাচ"পেজ থেকে ব্যাচ তৈরি করুন।</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {premiumBatches.map((b) => {
+                  const on = (examPremiumMap[e.id] || []).includes(b.id);
+                  return (
+                    <button key={b.id} onClick={() => togglePremiumBatchOnExam(e.id, b.id)}
+                      className={`text-xs px-3 py-1 rounded-full transition ${on ? "bg-warning text-warning-foreground" : "bg-muted text-muted-foreground"}`}>
+                      {on && <Check size={10} className="inline mr-1" />}{b.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   if (isLoading) {
     return <div className="animate-fade-in p-12 text-center text-muted-foreground">লোড হচ্ছে...</div>;
   }
@@ -208,7 +461,23 @@ const AdminExams = () => {
   return (
     <div className="animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-        <h1 className="text-xl font-bold"> পরীক্ষা ব্যবস্থাপনা</h1>
+        <div>
+          {activeFolder && !isSearching ? (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveFolder(null)}
+                className="p-2 rounded-lg glass-card-static hover:bg-muted transition-colors"
+                title="সব ফোল্ডার দেখুন"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <h1 className="text-xl font-bold">{folderTitle(activeFolder)}</h1>
+              <span className="text-xs text-muted-foreground">({activeFolderData?.count ?? 0}টি পরীক্ষা)</span>
+            </div>
+          ) : (
+            <h1 className="text-xl font-bold"> পরীক্ষা ব্যবস্থাপনা</h1>
+          )}
+        </div>
         <div className="relative w-full md:w-72">
           <input
             type="text"
@@ -220,186 +489,55 @@ const AdminExams = () => {
         </div>
       </div>
 
-      {sorted.length === 0 ? (
+      {exams.length === 0 ? (
         <div className="glass-card-static p-12 text-center text-muted-foreground">কোনো পরীক্ষা নেই</div>
-      ) : (
+      ) : isSearching ? (
+        <div>
+          <p className="text-xs text-muted-foreground mb-3">"{searchQuery.trim()}" এর জন্য {filteredExams.length}টি পরীক্ষা পাওয়া গেছে</p>
+          {filteredExams.length === 0 ? (
+            <div className="glass-card-static p-12 text-center text-muted-foreground">কোনো পরীক্ষা পাওয়া যায়নি</div>
+          ) : (
+            <div className="space-y-3">
+              {filteredExams.map(renderExamCard)}
+            </div>
+          )}
+        </div>
+      ) : activeFolder && activeFolderData ? (
         <div className="space-y-3">
-          {sorted.map((e) => {
-            const section = sections.find((s) => s.id === e.sectionId);
-            const examSubjects = getExamSubjects(e);
-            const hasMultipleSubjects = examSubjects.length > 1;
-            const isEditingMandatory = editingMandatory === e.id;
-
-            return (
-              <div key={e.id} className="glass-card-static p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-sm truncate">{e.title}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {e.subject} • {e.questionCount || e.questions.length} প্রশ্ন • {e.createdAt}
-                      {section && <span className="text-primary"> •  {section.name}</span>}
-                    </p>
-                    {hasMultipleSubjects && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {examSubjects.map((s) => (
-                          <span key={s} className={`text-[10px] px-2 py-0.5 rounded-full ${
-                            (e.mandatorySubjects || []).includes(s) 
-                              ? "bg-primary/15 text-primary font-medium"
-                              : "bg-muted text-muted-foreground"
-                          }`}>
-                            {(e.mandatorySubjects || []).includes(s) && " "}{s} ({e.questions.filter((q) => q.section === s).length})
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${e.published ? "bg-success/10 text-success": "bg-muted text-muted-foreground"}`}>
-                    {e.published ? "প্রকাশিত": "অপ্রকাশিত"}
-                  </span>
-                  <button onClick={() => {
-                    if (editingRanges === e.id) { setEditingRanges(null); } 
-                    else { setEditingRanges(e.id); initRangeInputs(e); }
-                  }} className="p-2 rounded-lg hover:bg-accent/10 transition-colors" title="বিষয় রেঞ্জ">
-                    <Layers size={16} className={editingRanges === e.id ? "text-primary": "text-muted-foreground"} />
-                  </button>
-                  {hasMultipleSubjects && (
-                    <button onClick={() => setEditingMandatory(isEditingMandatory ? null : e.id)} className="p-2 rounded-lg hover:bg-accent/10 transition-colors" title="বাধ্যতামূলক বিষয়">
-                      <Lock size={16} className={isEditingMandatory ? "text-primary": "text-muted-foreground"} />
-                    </button>
-                  )}
-                  <button onClick={() => openQuestionEditor(e)} disabled={loadingEditId === e.id} className="p-2 rounded-lg hover:bg-primary/10 transition-colors disabled:opacity-50" title="প্রশ্ন সম্পাদনা">
-                    <Pencil size={16} className={loadingEditId === e.id ? "text-muted-foreground animate-pulse" : "text-primary"} />
-                  </button>
-                  <button onClick={() => setPdfExam(e)} className="p-2 rounded-lg hover:bg-primary/10 transition-colors" title="PDF এক্সপোর্ট">
-                    <FileDown size={16} className="text-primary" />
-                  </button>
-                  <button onClick={() => setPremiumExam(premiumExam?.id === e.id ? null : e)} className="p-2 rounded-lg hover:bg-warning/10 transition-colors" title="প্রিমিয়াম ব্যাচ অ্যাক্সেস">
-                    <Crown size={16} className={(examPremiumMap[e.id]?.length || 0) > 0 ? "text-warning": "text-muted-foreground"} />
-                  </button>
-                  <button onClick={() => togglePublish(e.id, e.published)} className="p-2 rounded-lg hover:bg-muted transition-colors">
-                    {e.published ? <Eye size={16} className="text-success" /> : <EyeOff size={16} className="text-muted-foreground" />}
-                  </button>
-                  <button onClick={() => deleteExam(e.id)} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors">
-                    <Trash2 size={16} className="text-destructive" />
-                  </button>
-                </div>
-
-                {/* Mandatory subject editor */}
-                {isEditingMandatory && hasMultipleSubjects && (
-                  <div className="mt-3 p-3 bg-accent/5 rounded-xl border border-accent/20">
-                    <p className="text-xs font-semibold mb-2"> বাধ্যতামূলক বিষয় নির্বাচন করুন:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {examSubjects.map((s) => {
-                        const isMandatory = (e.mandatorySubjects || []).includes(s);
-                        return (
-                          <button
-                            key={s}
-                            onClick={() => toggleMandatorySubject(e, s)}
-                            className={`inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-full transition-all ${
-                              isMandatory
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground hover:bg-muted/80"
-                            }`}
-                          >
-                            {isMandatory ? <Check size={12} /> : <X size={12} />}
-                            {s}
-                          </button>
-                        );
-                      })}
+          {activeFolderData.items.map(renderExamCard)}
+        </div>
+      ) : (
+        <div>
+          <p className="text-xs text-muted-foreground mb-3">
+            মোট {exams.length}টি পরীক্ষা • {folders.length}টি ফোল্ডার • সর্বশেষ আপডেট হওয়া পরীক্ষা আগে
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {folders.map((folder) => {
+              const isUnassigned = folder.name === UNASSIGNED_FOLDER;
+              return (
+                <button
+                  key={folder.name}
+                  onClick={() => setActiveFolder(folder.name)}
+                  className="glass-card-static p-4 text-left hover:scale-[1.01] hover:border-primary/40 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                      isUnassigned ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary"
+                    }`}>
+                      <FolderOpen size={22} />
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-2">বাধ্যতামূলক বিষয়গুলো স্টুডেন্টরা বাদ দিতে পারবে না</p>
-                  </div>
-                )}
-
-                {/* Subject range editor */}
-                {editingRanges === e.id && (
-                  <div className="mt-3 p-3 bg-accent/5 rounded-xl border border-accent/20">
-                    <p className="text-xs font-semibold mb-2"> প্রশ্ন সিরিয়াল অনুযায়ী বিষয় ভাগ করুন (মোট {e.questions.length} প্রশ্ন)</p>
-                    <div className="space-y-2">
-                      {(rangeInputs[e.id] || []).map((r, ri) => (
-                        <div key={ri} className="flex items-center gap-2 flex-wrap">
-                          <input
-                            type="number" min={1} max={e.questions.length}
-                            value={r.from}
-                            onChange={(ev) => updateRange(e.id, ri, "from", Number(ev.target.value))}
-                            className="w-16 glass-strong rounded-lg px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-1 focus:ring-primary/30"
-                            placeholder="থেকে"
-                          />
-                          <span className="text-xs text-muted-foreground">থেকে</span>
-                          <input
-                            type="number" min={1} max={e.questions.length}
-                            value={r.to}
-                            onChange={(ev) => updateRange(e.id, ri, "to", Number(ev.target.value))}
-                            className="w-16 glass-strong rounded-lg px-2 py-1.5 text-xs text-center focus:outline-none focus:ring-1 focus:ring-primary/30"
-                            placeholder="পর্যন্ত"
-                          />
-                          <span className="text-xs text-muted-foreground">→</span>
-                          <input
-                            value={r.subject}
-                            onChange={(ev) => updateRange(e.id, ri, "subject", ev.target.value)}
-                            className="flex-1 min-w-[100px] glass-strong rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
-                            placeholder="বিষয়ের নাম"
-                          />
-                          <button onClick={() => removeRange(e.id, ri)} className="p-1 rounded hover:bg-destructive/10">
-                            <X size={14} className="text-destructive" />
-                          </button>
-                        </div>
-                      ))}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-sm truncate">{folderTitle(folder.name)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {folder.count}টি পরীক্ষা{folder.latest ? ` • সর্বশেষ ${folder.latest}` : ""}
+                      </p>
                     </div>
-                    <div className="flex gap-2 mt-3">
-                      <button onClick={() => addRange(e.id)} className="text-xs px-3 py-1.5 rounded-lg bg-muted hover:bg-muted/80 transition-all">
-                        + রেঞ্জ যোগ করুন
-                      </button>
-                      <button onClick={() => applyRanges(e)} className="text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-all">
-                         প্রয়োগ করুন
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground mt-2">
-                      উদাহরণ: ১-৩০ → পদার্থ, ৩১-৬০ → রসায়ন, ৬১-৯০ → জীববিজ্ঞান
-                    </p>
+                    <ChevronRight size={18} className="text-muted-foreground shrink-0" />
                   </div>
-                )}
-
-                {sections.length > 0 && (
-                  <div className="mt-2 flex items-center gap-2">
-                    <FolderOpen size={14} className="text-muted-foreground" />
-                    <select
-                      value={e.sectionId || ""}
-                      onChange={(ev) => assignSection(e.id, ev.target.value)}
-                      className="text-xs glass-strong rounded-lg px-2 py-1 focus:outline-none"
-                    >
-                      <option value="">সেকশন নেই</option>
-                      {sections.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {premiumExam?.id === e.id && (
-                  <div className="mt-3 p-3 bg-warning/5 rounded-xl border border-warning/20">
-                    <p className="text-xs font-semibold mb-2 flex items-center gap-1.5"><Crown size={12} className="text-warning" /> প্রিমিয়াম ব্যাচ অ্যাক্সেস</p>
-                    <p className="text-[11px] text-muted-foreground mb-2">কোনো ব্যাচ সিলেক্ট না করলে সবাই দেখবে। সিলেক্ট করলে শুধু সেই ব্যাচের সদস্যরাই এই পরীক্ষা দিতে পারবে।</p>
-                    {premiumBatches.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">আগে "প্রিমিয়াম ব্যাচ"পেজ থেকে ব্যাচ তৈরি করুন।</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-1.5">
-                        {premiumBatches.map((b) => {
-                          const on = (examPremiumMap[e.id] || []).includes(b.id);
-                          return (
-                            <button key={b.id} onClick={() => togglePremiumBatchOnExam(e.id, b.id)}
-                              className={`text-xs px-3 py-1 rounded-full transition ${on ? "bg-warning text-warning-foreground": "bg-muted text-muted-foreground"}`}>
-                              {on && <Check size={10} className="inline mr-1" />}{b.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

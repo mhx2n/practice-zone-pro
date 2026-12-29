@@ -1,14 +1,18 @@
 import { useMemo, useState } from "react";
-import { Flag, Trash2, Check, Eye, RotateCcw, Search, Loader2, Copy } from "lucide-react";
+import { Flag, Trash2, Check, Eye, RotateCcw, Search, Loader2, Copy, Pencil, Save, X, AlertTriangle } from "lucide-react";
 import {
   QuestionReport,
   ReportStatus,
   useDeleteQuestionReport,
+  useDeleteReportedQuestion,
   useQuestionReports,
+  useUpdateReportedQuestion,
   useUpdateReportStatus,
 } from "@/hooks/useQuestionReports";
 import { REPORT_REASONS } from "@/components/QuestionReportButton";
 import { toast } from "@/hooks/use-toast";
+import { fetchQuestionById } from "@/lib/api";
+import { Question } from "@/lib/types";
 
 const STATUS_TABS: { value: ReportStatus | "all"; label: string }[] = [
   { value: "pending", label: "নতুন" },
@@ -38,14 +42,30 @@ const reasonLabel = (value: string) =>
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" });
 
+interface QuestionDraft {
+  question: string;
+  options: string[];
+  answer: string;
+  explanation: string;
+  section: string;
+}
+
 const ReportCard = ({ report }: { report: QuestionReport }) => {
   const updateStatus = useUpdateReportStatus();
   const remove = useDeleteQuestionReport();
+  const updateQuestion = useUpdateReportedQuestion();
+  const deleteQuestion = useDeleteReportedQuestion();
   const [note, setNote] = useState(report.admin_note ?? "");
+  const [editing, setEditing] = useState(false);
+  const [loadingQuestion, setLoadingQuestion] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [draft, setDraft] = useState<QuestionDraft | null>(null);
 
-  const setStatus = async (status: ReportStatus) => {
+  const setStatus = async (status: ReportStatus, extraNote?: string) => {
     try {
-      await updateStatus.mutateAsync({ id: report.id, status, adminNote: note.trim() || null });
+      const finalNote = extraNote !== undefined ? extraNote : note.trim() || null;
+      await updateStatus.mutateAsync({ id: report.id, status, adminNote: finalNote });
       toast({ title: "হালনাগাদ হয়েছে", description: `অবস্থা: ${STATUS_LABEL[status]}` });
     } catch {
       toast({ title: "ত্রুটি", description: "অবস্থা পরিবর্তন করা যায়নি।", variant: "destructive" });
@@ -59,6 +79,115 @@ const ReportCard = ({ report }: { report: QuestionReport }) => {
       toast({ title: "মুছে ফেলা হয়েছে" });
     } catch {
       toast({ title: "ত্রুটি", description: "রিপোর্ট মুছে ফেলা যায়নি।", variant: "destructive" });
+    }
+  };
+
+  const openEditor = async () => {
+    setLoadingQuestion(true);
+    try {
+      const question = await fetchQuestionById(report.question_id);
+      if (!question) {
+        toast({
+          title: "প্রশ্ন পাওয়া যায়নি",
+          description: "এই প্রশ্নটি হয়তো আগেই মুছে ফেলা হয়েছে।",
+          variant: "destructive",
+        });
+        return;
+      }
+      setDraft({
+        question: question.question || "",
+        options: question.options?.length ? [...question.options] : ["", "", "", ""],
+        answer: question.answer || "",
+        explanation: question.explanation || "",
+        section: question.section || "",
+      });
+      setEditing(true);
+    } catch (error) {
+      toast({
+        title: "প্রশ্ন লোড করা যায়নি",
+        description: error instanceof Error ? error.message : "আবার চেষ্টা করুন",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingQuestion(false);
+    }
+  };
+
+  const updateOption = (index: number, value: string) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const options = [...prev.options];
+      const wasAnswer = prev.answer === options[index];
+      options[index] = value;
+      return {
+        ...prev,
+        options,
+        answer: wasAnswer ? value : prev.answer,
+      };
+    });
+  };
+
+  const saveQuestion = async () => {
+    if (!draft) return;
+    const questionText = draft.question.trim();
+    const options = draft.options.map((o) => o.trim());
+    const filledOptions = options.filter(Boolean);
+    if (!questionText) {
+      toast({ title: "ত্রুটি", description: "প্রশ্নের লেখা দিন।", variant: "destructive" });
+      return;
+    }
+    if (filledOptions.length < 2) {
+      toast({ title: "ত্রুটি", description: "কমপক্ষে ২টি অপশন দিন।", variant: "destructive" });
+      return;
+    }
+    if (!draft.answer.trim() || !filledOptions.includes(draft.answer.trim())) {
+      toast({ title: "ত্রুটি", description: "সঠিক উত্তর নির্বাচন করুন।", variant: "destructive" });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateQuestion.mutateAsync({
+        id: report.question_id,
+        patch: {
+          question: questionText,
+          options,
+          answer: draft.answer.trim(),
+          explanation: draft.explanation.trim(),
+          section: draft.section.trim(),
+        },
+      });
+      setEditing(false);
+      setDraft(null);
+      toast({ title: "প্রশ্ন আপডেট হয়েছে", description: "ডেটাবেসে নতুন লেখা সেভ হয়েছে।" });
+    } catch (error) {
+      toast({
+        title: "সংরক্ষণে সমস্যা হয়েছে",
+        description: error instanceof Error ? error.message : "আবার চেষ্টা করুন",
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeQuestionFromDb = async () => {
+    if (!confirm("এই প্রশ্নটি ডেটাবেস থেকে স্থায়ীভাবে মুছে ফেলবেন? এটি ফেরানো যাবে না।")) return;
+    setDeleting(true);
+    try {
+      await deleteQuestion.mutateAsync(report.question_id);
+      setEditing(false);
+      setDraft(null);
+      await setStatus("resolved", note.trim() || "প্রশ্ন ডেটাবেস থেকে মুছে ফেলা হয়েছে");
+      toast({ title: "প্রশ্ন মুছে ফেলা হয়েছে", description: "পরীক্ষা থেকে প্রশ্নটি বাদ গেছে।" });
+    } catch (error) {
+      toast({
+        title: "প্রশ্ন মুছতে সমস্যা হয়েছে",
+        description: error instanceof Error ? error.message : "আবার চেষ্টা করুন",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -95,7 +224,111 @@ const ReportCard = ({ report }: { report: QuestionReport }) => {
         </p>
       </div>
 
-      <div className="rounded-xl bg-muted/50 border border-border/60 p-3 text-sm">{report.question_text}</div>
+      {!editing && (
+        <div className="rounded-xl bg-muted/50 border border-border/60 p-3 text-sm">{report.question_text}</div>
+      )}
+
+      {editing && draft && (
+        <div className="rounded-xl border border-primary/30 bg-primary/[0.03] p-3 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
+              <Pencil size={13} /> প্রশ্ন সম্পাদনা (সরাসরি ডেটাবেসে সেভ হবে)
+            </p>
+            <button
+              onClick={() => { setEditing(false); setDraft(null); }}
+              className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+              title="বন্ধ করুন"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-muted-foreground">প্রশ্ন</label>
+            <textarea
+              value={draft.question}
+              onChange={(e) => setDraft({ ...draft, question: e.target.value })}
+              rows={3}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-muted-foreground">বিষয়/সেকশন</label>
+            <input
+              value={draft.section}
+              onChange={(e) => setDraft({ ...draft, section: e.target.value })}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-[11px] font-semibold text-muted-foreground">অপশনসমূহ (সঠিক উত্তরে টিক দিন)</label>
+            {draft.options.map((opt, i) => {
+              const isAnswer = draft.answer === opt && opt.trim() !== "";
+              return (
+                <div key={i} className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...draft, answer: opt })}
+                    className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold border transition-all ${
+                      isAnswer
+                        ? "bg-success text-success-foreground border-success"
+                        : "bg-muted text-muted-foreground border-border hover:border-success/50"
+                    }`}
+                    title="সঠিক উত্তর হিসেবে সেট করুন"
+                  >
+                    {String.fromCharCode(65 + i)}
+                  </button>
+                  <input
+                    value={opt}
+                    onChange={(e) => updateOption(i, e.target.value)}
+                    placeholder={`অপশন ${String.fromCharCode(65 + i)}`}
+                    className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  {isAnswer && <Check size={15} className="text-success shrink-0" />}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setDraft({ ...draft, options: [...draft.options, ""] })}
+              className="text-xs text-primary hover:underline"
+            >
+              + অপশন যোগ করুন
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-semibold text-muted-foreground">ব্যাখ্যা</label>
+            <textarea
+              value={draft.explanation}
+              onChange={(e) => setDraft({ ...draft, explanation: e.target.value })}
+              rows={3}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={saveQuestion}
+              disabled={saving || deleting}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all"
+            >
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              সংরক্ষণ করুন
+            </button>
+            <button
+              onClick={removeQuestionFromDb}
+              disabled={saving || deleting}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl text-destructive bg-destructive/10 hover:bg-destructive/20 disabled:opacity-50 transition-all"
+            >
+              {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              প্রশ্নটি মুছে ফেলুন
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-xl border border-border/60 p-3">
         <p className="text-[11px] font-semibold text-muted-foreground mb-1">ব্যবহারকারীর মন্তব্য</p>
@@ -114,6 +347,14 @@ const ReportCard = ({ report }: { report: QuestionReport }) => {
       />
 
       <div className="flex flex-wrap gap-2">
+        <button
+          onClick={openEditor}
+          disabled={loadingQuestion}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-primary/40 text-primary hover:bg-primary/10 disabled:opacity-50 transition-all"
+        >
+          {loadingQuestion ? <Loader2 size={14} className="animate-spin" /> : <Pencil size={14} />}
+          প্রশ্ন এডিট
+        </button>
         <button onClick={() => setStatus("reviewing")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-border hover:bg-muted transition-all">
           <Eye size={14} /> পর্যালোচনায় নিন
@@ -126,9 +367,18 @@ const ReportCard = ({ report }: { report: QuestionReport }) => {
           className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-border hover:bg-muted transition-all">
           <RotateCcw size={14} /> বাতিল করুন
         </button>
+        <button
+          onClick={removeQuestionFromDb}
+          disabled={deleting}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl text-destructive bg-destructive/10 hover:bg-destructive/20 disabled:opacity-50 transition-all"
+          title="রিপোর্ট করা প্রশ্নটি ডেটাবেস থেকে মুছে ফেলুন"
+        >
+          {deleting ? <Loader2 size={14} className="animate-spin" /> : <AlertTriangle size={14} />}
+          প্রশ্ন মুছুন
+        </button>
         <button onClick={handleDelete}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl text-destructive hover:bg-destructive/10 transition-all ml-auto">
-          <Trash2 size={14} /> মুছুন
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl text-muted-foreground hover:bg-muted transition-all ml-auto">
+          <Trash2 size={14} /> রিপোর্ট মুছুন
         </button>
       </div>
     </div>

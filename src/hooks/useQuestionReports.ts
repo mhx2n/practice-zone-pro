@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import * as api from "@/lib/api";
+import type { Question } from "@/lib/types";
 
 export type ReportStatus = "pending" | "reviewing" | "resolved" | "dismissed";
 
@@ -123,5 +125,28 @@ export function useDeleteQuestionReport() {
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["question-reports"] }),
+  });
+}
+
+export function useUpdateReportedQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Partial<Question> }) =>
+      api.updateQuestionById(id, patch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["question-reports"] });
+      qc.invalidateQueries({ queryKey: ["exams"] });
+    },
+  });
+}
+
+export function useDeleteReportedQuestion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteQuestionById(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["question-reports"] });
+      qc.invalidateQueries({ queryKey: ["exams"] });
+    },
   });
 }

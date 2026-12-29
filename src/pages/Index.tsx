@@ -96,7 +96,7 @@ const Index = () => {
               <BarChart3 size={18} /> {getLabel("ctaResults")}
             </Link>
             <Link to="/wrong-answers" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20 transition-all active:scale-[0.98]">
-              <BookX size={18} /> ভুল উত্তর ব্যাংক
+              <BookX size={18} /> {getLabel("wrongAnswersBank")}
             </Link>
           </div>
         </div>
@@ -146,7 +146,7 @@ const Index = () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 -mt-8 relative z-10">
           {[
             { icon: BookOpen, label: getLabel("statTotalExams"), val: exams.length, link: "/exams"},
-            { icon: FolderOpen, label: "মোট প্রশ্ন", val: totalQuestions, link: "/exams"},
+            { icon: FolderOpen, label: getLabel("statTotalQuestions"), val: totalQuestions, link: "/exams"},
             { icon: BarChart3, label: getLabel("statPractice"), val: results.length, link: "/results"},
             { icon: Bell, label: getLabel("statNotices"), val: notices.length, link: "/notices"},
           ].map((s, i) => (

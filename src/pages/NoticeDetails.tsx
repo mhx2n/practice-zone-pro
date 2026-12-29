@@ -1,7 +1,7 @@
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useNotices } from "@/hooks/useSupabaseData";
 import { ArrowLeft } from "lucide-react";
-import DOMPurify from "dompurify";
+import { linkifyHtml } from "@/lib/linkify";
 
 const NoticeDetails = () => {
   const { id } = useParams();
@@ -31,7 +31,7 @@ const NoticeDetails = () => {
         </div>
         <h1 className="text-2xl font-bold mb-4">{notice.title}</h1>
         {notice.image && <img src={notice.image} alt={notice.title} className="w-full rounded-xl object-cover max-h-80 mb-4" />}
-        <div className="text-muted-foreground leading-relaxed prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(notice.content) }} />
+        <div className="text-muted-foreground leading-relaxed prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: linkifyHtml(notice.content) }} />
       </div>
     </div>
   );

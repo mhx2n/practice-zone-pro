@@ -301,6 +301,70 @@ export async function upsertExam(exam: Exam): Promise<void> {
   );
 }
 
+export async function fetchQuestionById(id: string): Promise<Question | null> {
+  const { data, error } = await supabase
+    .from("questions")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return dbQuestionToApp(data);
+}
+
+export async function updateQuestionById(
+  id: string,
+  patch: Partial<Question>,
+): Promise<{ examId: string | null }> {
+  const row: Record<string, unknown> = {};
+  if (patch.question !== undefined) row.question = patch.question;
+  if (patch.questionImage !== undefined) row.question_image = patch.questionImage || null;
+  if (patch.options !== undefined) row.options = patch.options;
+  if (patch.optionImages !== undefined) row.option_images = patch.optionImages;
+  if (patch.answer !== undefined) row.answer = patch.answer;
+  if (patch.explanation !== undefined) row.explanation = patch.explanation;
+  if (patch.section !== undefined) row.section = patch.section;
+  if (patch.type !== undefined) row.type = patch.type;
+
+  const { data, error } = await supabase
+    .from("questions")
+    .update(row as any)
+    .eq("id", id)
+    .select("exam_id")
+    .maybeSingle();
+  if (error) throw error;
+  return { examId: (data as any)?.exam_id ?? null };
+}
+
+export async function deleteQuestionById(id: string): Promise<{ examId: string | null }> {
+  const { data: existing, error: fetchError } = await supabase
+    .from("questions")
+    .select("exam_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchError) throw fetchError;
+  const examId: string | null = (existing as any)?.exam_id ?? null;
+
+  const { error } = await supabase.from("questions").delete().eq("id", id);
+  if (error) throw error;
+
+  if (examId) {
+    // Keep the exam question count in sync with the real number of questions.
+    const { count, error: countError } = await supabase
+      .from("questions")
+      .select("id", { count: "exact", head: true })
+      .eq("exam_id", examId);
+    if (countError) throw countError;
+    const { error: updateError } = await supabase
+      .from("exams")
+      .update({ question_count: count ?? 0 } as any)
+      .eq("id", examId);
+    if (updateError) throw updateError;
+  }
+
+  return { examId };
+}
+
 export async function deleteExam(id: string): Promise<void> {
   writeLocalExams(removeById(store.getExams(), id));
 
@@ -515,7 +579,13 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
       if (error) throw error;
       if (!data) return defaultSiteSettings;
       const uiLabelsRaw = (data.ui_labels as any) || undefined;
-      const { __reportSettings, __pdfDefaults, ...uiLabels } = uiLabelsRaw || {};
+      const {
+        __reportSettings,
+        __pdfDefaults,
+        __footerCopyrightYear,
+        __footerCopyrightText,
+        ...uiLabels
+      } = uiLabelsRaw || {};
       return {
         aboutTitle: data.about_title,
         aboutContent: data.about_content,
@@ -530,6 +600,8 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         brandEmoji: data.brand_emoji,
         heroTagline: data.hero_tagline,
         heroSubtitle: data.hero_subtitle,
+        footerCopyrightYear: typeof __footerCopyrightYear === "string" ? __footerCopyrightYear : undefined,
+        footerCopyrightText: typeof __footerCopyrightText === "string" ? __footerCopyrightText : undefined,
         activeThemeId: data.active_theme_id,
         customTheme: data.custom_theme as any || undefined,
         uiLabels: Object.keys(uiLabels).length ? uiLabels : undefined,
@@ -570,6 +642,8 @@ export async function saveSiteSettings(settings: SiteSettings): Promise<void> {
         ...(settings.uiLabels || {}),
         __reportSettings: settings.reportSettings || null,
         __pdfDefaults: settings.pdfDefaults || null,
+        __footerCopyrightYear: settings.footerCopyrightYear || "",
+        __footerCopyrightText: settings.footerCopyrightText || "",
       } as any,
     };
 

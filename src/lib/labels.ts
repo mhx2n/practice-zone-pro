@@ -5,6 +5,7 @@ export const defaultLabels: Record<string, string> = {
   // Navbar
   navHome: "হোম",
   navExams: "পরীক্ষা",
+  navLive: "লাইভ",
   navResults: "ফলাফল",
   navNotices: "নোটিস",
   navProfile: "প্রোফাইল",
@@ -15,6 +16,8 @@ export const defaultLabels: Record<string, string> = {
   ctaExams: "পরীক্ষা দিন",
   ctaResults: "ফলাফল দেখুন",
   statTotalExams: "মোট পরীক্ষা",
+  statTotalQuestions: "মোট প্রশ্ন",
+  wrongAnswersBank: "ভুল উত্তর ব্যাংক",
   statSubjects: "বিষয়",
   statPractice: "অনুশীলন",
   statNotices: "নোটিস",

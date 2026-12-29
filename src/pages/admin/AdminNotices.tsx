@@ -4,33 +4,47 @@ import { Notice } from "@/lib/types";
 import { Plus, Trash2, Pin, Bold, Italic, Link, ImagePlus, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { compressImage } from "@/lib/imageUtils";
+import { linkifyHtml } from "@/lib/linkify";
 
-const RichTextToolbar = ({ editorRef }: { editorRef: React.RefObject<HTMLDivElement> }) => {
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const RichTextToolbar = ({
+  editorRef,
+  onLink,
+}: {
+  editorRef: React.RefObject<HTMLDivElement>;
+  onLink: () => void;
+}) => {
   const exec = (cmd: string, value?: string) => {
-    document.execCommand(cmd, false, value);
     editorRef.current?.focus();
+    document.execCommand(cmd, false, value);
   };
 
   return (
     <div className="flex items-center gap-1 p-1.5 border-b border-border flex-wrap">
-      <button type="button" onClick={() => exec("bold")} className="p-1.5 rounded hover:bg-muted transition-colors" title="Bold">
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("bold")} className="p-1.5 rounded hover:bg-muted transition-colors" title="বোল্ড">
         <Bold size={14} />
       </button>
-      <button type="button" onClick={() => exec("italic")} className="p-1.5 rounded hover:bg-muted transition-colors" title="Italic">
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("italic")} className="p-1.5 rounded hover:bg-muted transition-colors" title="ইটালিক">
         <Italic size={14} />
       </button>
-      <button type="button" onClick={() => {
-        const url = prompt("লিংক URL দিন:");
-        if (url) exec("createLink", url);
-      }} className="p-1.5 rounded hover:bg-muted transition-colors" title="Link">
-        <Link size={14} />
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onLink}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-primary/10 text-primary transition-colors text-xs font-medium"
+        title="লিংক বসান (Ctrl+K)"
+      >
+        <Link size={14} /> লিংক
       </button>
       <select
+        onMouseDown={(e) => e.stopPropagation()}
         onChange={(e) => { if (e.target.value) exec("fontSize", e.target.value); e.target.value = ""; }}
         className="text-xs bg-transparent border border-border rounded px-1.5 py-1 focus:outline-none"
         defaultValue=""
       >
-        <option value=""disabled>সাইজ</option>
+        <option value="" disabled>সাইজ</option>
         <option value="1">ছোট</option>
         <option value="3">স্বাভাবিক</option>
         <option value="5">বড়</option>
@@ -62,9 +76,55 @@ const AdminNotices = () => {
     if (fileRef.current) fileRef.current.value = "";
   };
 
+  const insertLink = () => {
+    const editor = contentRef.current;
+    if (!editor) return;
+
+    // Keep the current selection because prompt() can clear it in some browsers.
+    const selection = window.getSelection();
+    const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0).cloneRange() : null;
+    const selectionInsideEditor =
+      !!savedRange && editor.contains(savedRange.commonAncestorContainer);
+    const selectedText = selectionInsideEditor ? (savedRange?.toString() || "").trim() : "";
+
+    const urlInput = prompt(
+      selectedText
+        ? `"${selectedText}" লেখাটিতে কোন লিংক বসবে? (URL দিন)`
+        : "লিংক URL দিন:",
+    );
+    if (!urlInput || !urlInput.trim()) return;
+    const url = /^https?:\/\//i.test(urlInput.trim()) ? urlInput.trim() : `https://${urlInput.trim()}`;
+
+    editor.focus();
+    if (savedRange) {
+      selection?.removeAllRanges();
+      selection?.addRange(savedRange);
+    }
+
+    if (selectedText && !/^https?:\/\//i.test(selectedText)) {
+      document.execCommand("createLink", false, url);
+      // Add safe attributes to the anchor created around the selected text.
+      editor.querySelectorAll("a").forEach((a) => {
+        if (a.getAttribute("href") === url) {
+          a.setAttribute("target", "_blank");
+          a.setAttribute("rel", "noopener noreferrer");
+        }
+      });
+    } else {
+      const linkText = prompt("লিংকে যে লেখা দেখাবে (খালি রাখলে URL দেখাবে):", selectedText || url);
+      const text = (linkText || "").trim() || url;
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>&nbsp;`,
+      );
+    }
+  };
+
   const addNotice = () => {
     if (!title) return;
-    const content = contentRef.current?.innerHTML || "";
+    const rawContent = contentRef.current?.innerHTML || "";
+    const content = linkifyHtml(rawContent);
     const n: Notice = {
       id: crypto.randomUUID(),
       title,
@@ -105,17 +165,27 @@ const AdminNotices = () => {
         <h3 className="font-semibold text-sm mb-3">নতুন নোটিস</h3>
         <input placeholder="শিরোনাম" value={title} onChange={(e) => setTitle(e.target.value)}
           className="w-full glass-strong rounded-xl px-4 py-2.5 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-primary/30" />
-        
-        <div className="border border-border rounded-xl overflow-hidden mb-3">
-          <RichTextToolbar editorRef={contentRef} />
+
+        <div className="border border-border rounded-xl overflow-hidden mb-1">
+          <RichTextToolbar editorRef={contentRef} onLink={insertLink} />
           <div
             ref={contentRef}
             contentEditable
-            className="min-h-[80px] px-4 py-2.5 text-sm focus:outline-none bg-transparent"
+            className="min-h-[80px] px-4 py-2.5 text-sm focus:outline-none bg-transparent prose prose-sm max-w-none"
             data-placeholder="বিবরণ লিখুন (বোল্ড, ইটালিক, লিংক সাপোর্ট)"
-            style={{ minHeight: "80px"}}
+            style={{ minHeight: "80px" }}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+                e.preventDefault();
+                insertLink();
+              }
+            }}
           />
         </div>
+        <p className="text-[11px] text-muted-foreground mb-3">
+          লিংক বসাতে: লেখা সিলেক্ট করে <strong>লিংক</strong> বাটনে চাপুন, অথবা <strong>Ctrl + K</strong> চাপুন।
+          শুধু URL লিখে রাখলেও (যেমন https://t.me/...) সেটি নিজে থেকেই ক্লিকেবল লিংক হয়ে যাবে।
+        </p>
 
         <div className="mb-3">
           <input ref={fileRef} type="file" accept="image/*" onChange={handleImage} className="hidden" />
@@ -152,7 +222,7 @@ const AdminNotices = () => {
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button onClick={() => togglePin(n)} className="p-2 rounded-lg hover:bg-muted transition-colors">
-                <Pin size={14} className={n.pinned ? "text-primary": "text-muted-foreground"} />
+                <Pin size={14} className={n.pinned ? "text-primary" : "text-muted-foreground"} />
               </button>
               <button onClick={() => handleDelete(n.id)} className="p-2 rounded-lg hover:bg-destructive/10 transition-colors">
                 <Trash2 size={14} className="text-destructive" />
