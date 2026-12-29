@@ -3,7 +3,7 @@ import { useExamsWithQuestions } from "@/hooks/useSupabaseData";
 import { Search } from "lucide-react";
 
 const AdminQuestions = () => {
-  const { data: exams = [], isLoading } = useExamsWithQuestions();
+  const { data: exams = [], isLoading, isError: examsError, refetch: refetchExams } = useExamsWithQuestions();
   const allQuestions = exams.flatMap((e) => e.questions.map((q) => ({ ...q, examTitle: e.title })));
   const [search, setSearch] = useState("");
 
@@ -15,6 +15,15 @@ const AdminQuestions = () => {
 
   if (isLoading) {
     return <div className="animate-fade-in p-12 text-center text-muted-foreground">লোড হচ্ছে...</div>;
+  }
+
+  if (examsError && allQuestions.length === 0) {
+    return (
+      <div className="animate-fade-in p-12 text-center text-muted-foreground space-y-3">
+        <p>প্রশ্ন লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
+        <button onClick={() => refetchExams()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all">আবার চেষ্টা করুন</button>
+      </div>
+    );
   }
 
   return (

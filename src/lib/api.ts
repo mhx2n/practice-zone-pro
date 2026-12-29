@@ -49,27 +49,39 @@ function dbQuestionToApp(row: any): Question {
 }
 
 const QUESTION_PAGE_SIZE = 1000;
+// A filter with hundreds of UUIDs makes the request URL too long and the server
+// rejects it, so exam IDs are sent in small groups.
+const QUESTION_EXAM_CHUNK = 80;
 
 async function fetchQuestionsForExamIds(examIds: string[]): Promise<any[]> {
   if (examIds.length === 0) return [];
 
-  const allQuestions: any[] = [];
-  for (let from = 0; ; from += QUESTION_PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("questions")
-      .select("*")
-      .in("exam_id", examIds)
-      .order("exam_id", { ascending: true })
-      .order("sort_order", { ascending: true })
-      .range(from, from + QUESTION_PAGE_SIZE - 1);
-
-    if (error) throw error;
-    const page = data || [];
-    allQuestions.push(...page);
-    if (page.length < QUESTION_PAGE_SIZE) break;
+  const chunks: string[][] = [];
+  for (let i = 0; i < examIds.length; i += QUESTION_EXAM_CHUNK) {
+    chunks.push(examIds.slice(i, i + QUESTION_EXAM_CHUNK));
   }
 
-  return allQuestions;
+  const fetchChunk = async (ids: string[]): Promise<any[]> => {
+    const rows: any[] = [];
+    for (let from = 0; ; from += QUESTION_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("questions")
+        .select("*")
+        .in("exam_id", ids)
+        .order("exam_id", { ascending: true })
+        .order("sort_order", { ascending: true })
+        .range(from, from + QUESTION_PAGE_SIZE - 1);
+
+      if (error) throw error;
+      const page = data || [];
+      rows.push(...page);
+      if (page.length < QUESTION_PAGE_SIZE) break;
+    }
+    return rows;
+  };
+
+  const groups = await Promise.all(chunks.map(fetchChunk));
+  return groups.flat();
 }
 
 function upsertCachedExam(exam: Exam) {

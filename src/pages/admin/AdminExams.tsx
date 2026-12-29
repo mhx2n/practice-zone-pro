@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchExamById } from "@/lib/api";
 
 const AdminExams = () => {
-  const { data: exams = [], isLoading } = useExamsWithQuestions();
+  const { data: exams = [], isLoading, isError: examsError, refetch: refetchExams } = useExamsWithQuestions();
   const { data: sections = [] } = useSections();
   const deleteExamMut = useDeleteExam();
   const updateFieldMut = useUpdateExamField();
@@ -194,6 +194,15 @@ const AdminExams = () => {
 
   if (isLoading) {
     return <div className="animate-fade-in p-12 text-center text-muted-foreground">লোড হচ্ছে...</div>;
+  }
+
+  if (examsError && exams.length === 0) {
+    return (
+      <div className="animate-fade-in p-12 text-center text-muted-foreground space-y-3">
+        <p>পরীক্ষা লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
+        <button onClick={() => refetchExams()} className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all">আবার চেষ্টা করুন</button>
+      </div>
+    );
   }
 
   return (
