@@ -3,6 +3,7 @@ import { store } from "@/lib/store";
 import { Clock, HelpCircle, ArrowLeft } from "lucide-react";
 import { getLabel } from "@/lib/labels";
 import { goBackSafe } from "@/lib/navigation";
+import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 
 const diffFallback: Record<string, string> = { easy: "সহজ", medium: "মাঝারি", hard: "কঠিন"};
 const diffLabelOf = (d: string) =>
@@ -11,6 +12,8 @@ const diffLabelOf = (d: string) =>
 const StudentExamDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const settings = useSiteSettingsContext();
+  const showDifficulty = settings.showDifficulty !== false;
   const exam = store.getExams().find((e) => e.id === id);
 
   if (!exam) {
@@ -31,7 +34,9 @@ const StudentExamDetails = () => {
       <div className="glass-card-static p-6 space-y-5">
         <div className="flex flex-wrap gap-2">
           <span className="text-xs font-medium bg-primary/10 text-primary px-3 py-1 rounded-full">{exam.subject}</span>
-          <span className="text-xs font-medium bg-warning/15 text-warning dark:bg-warning/20 dark:text-warning px-3 py-1 rounded-full">{diffLabelOf(exam.difficulty)}</span>
+          {showDifficulty && (
+            <span className="text-xs font-medium bg-warning/15 text-warning dark:bg-warning/20 dark:text-warning px-3 py-1 rounded-full">{diffLabelOf(exam.difficulty)}</span>
+          )}
         </div>
 
         <h1 className="text-2xl font-bold">{exam.title}</h1>

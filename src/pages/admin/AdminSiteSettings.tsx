@@ -216,6 +216,25 @@ const AdminSiteSettings = () => {
           </div>
         </div>
 
+        <div className="glass-card-static p-5 space-y-3">
+          <h2 className="text-sm font-bold"> পরীক্ষার অপশন</h2>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">ডিফিকাল্টি (সহজ / মাঝারি / কঠিন) দেখান</p>
+              <p className="text-xs text-muted-foreground mt-0.5">বন্ধ করলে কোনো পেজে ড্রপডাউন এবং পরীক্ষার পাশে ডিফিকাল্টি ব্যাজ দেখাবে না।</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.showDifficulty !== false}
+              onClick={() => update("showDifficulty", settings.showDifficulty === false)}
+              className={`relative w-12 h-7 rounded-full shrink-0 transition-colors ${settings.showDifficulty !== false ? "bg-primary" : "bg-muted-foreground/30"}`}
+            >
+              <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${settings.showDifficulty !== false ? "left-6" : "left-1"}`} />
+            </button>
+          </div>
+        </div>
+
         <div className="glass-card-static p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold flex items-center gap-2"><ImagePlus size={16} className="text-primary" /> হোম পেজ স্লাইডশো</h2>

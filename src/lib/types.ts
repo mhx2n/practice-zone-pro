@@ -72,6 +72,8 @@ export interface SiteSettings {
   heroSubtitle: string;
   /** Home page auto slideshow images (admin editable) */
   homeSlideshow?: HomeSlide[];
+  /** Show the difficulty dropdown and badges on student pages (default true) */
+  showDifficulty?: boolean;
   activeThemeId: string;
   customTheme?: { light: ThemeColors; dark: ThemeColors };
   uiLabels?: Record<string, string>;

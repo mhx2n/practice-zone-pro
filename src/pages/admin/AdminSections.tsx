@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSections, useExams, useUpsertSection, useDeleteSection } from "@/hooks/useSupabaseData";
 import { Section } from "@/lib/types";
-import { Plus, Trash2, GripVertical, Pencil, X, Check, ImagePlus } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Pencil, X, Check, ImagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { compressImage } from "@/lib/imageUtils";
 
@@ -49,6 +49,24 @@ const AdminSections = () => {
     });
   };
 
+  const moveSection = async (id: string, dir: -1 | 1) => {
+    const ordered = [...sections].sort((a, b) => a.order - b.order);
+    const idx = ordered.findIndex((s) => s.id === id);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= ordered.length) return;
+    const swapped = [...ordered];
+    [swapped[idx], swapped[target]] = [swapped[target], swapped[idx]];
+    const before = new Map(ordered.map((s) => [s.id, s.order]));
+    const next = swapped.map((s, i) => ({ ...s, order: i }));
+    try {
+      for (const s of next) {
+        if (before.get(s.id) !== s.order) await upsertSection.mutateAsync(s);
+      }
+    } catch {
+      // Error toast is shown by the mutation.
+    }
+  };
+
   const handleDelete = (id: string) => {
     deleteSectionMut.mutate(id, {
       onSuccess: () => toast({ title: "সেকশন মুছে ফেলা হয়েছে" }),
@@ -80,7 +98,7 @@ const AdminSections = () => {
     <div className="animate-fade-in">
       <h1 className="text-xl font-bold mb-5">সেকশন ব্যবস্থাপনা</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        সেকশন তৈরি করুন, কভার ছবি ও ক্যাপশন যোগ করুন। স্টুডেন্টরা প্রশ্ন ভান্ডারে কভার ছবিসহ কার্ড দেখবে এবং ক্লিক করলে ঐ সেকশনের সব পরীক্ষা দেখতে পাবে।
+        সেকশন তৈরি করুন, কভার ছবি ও ক্যাপশন যোগ করুন। স্টুডেন্টরা প্রশ্ন ভান্ডারে কভার ছবিসহ কার্ড দেখবে এবং ক্লিক করলে ঐ সেকশনের সব পরীক্ষা দেখতে পাবে। উপরের তীর চাপলে সেকশন উপরে-নিচে সরবে এবং সেভ হওয়া ক্রমেই স্টুডেন্টরা দেখবে।
       </p>
 
       <div className="glass-card-static p-5 mb-6">
@@ -116,13 +134,33 @@ const AdminSections = () => {
         <div className="glass-card-static p-12 text-center text-muted-foreground">কোনো সেকশন নেই। উপরে নতুন সেকশন তৈরি করুন।</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-          {sections.map((s) => {
+          {[...sections].sort((a, b) => a.order - b.order).map((s, index, list) => {
             const sectionExams = exams.filter((e) => e.sectionId === s.id);
             const isEditing = editId === s.id;
             return (
               <div key={s.id} className="glass-card-static p-3 sm:p-4 min-w-0">
                 <div className="flex items-start gap-2 sm:gap-3">
-                  <GripVertical size={16} className="text-muted-foreground mt-1 flex-shrink-0" />
+                  <div className="flex flex-col items-center gap-0.5 flex-shrink-0">
+                    <button
+                      onClick={() => moveSection(s.id, -1)}
+                      disabled={index === 0 || upsertSection.isPending}
+                      aria-label="সেকশন উপরে সরান"
+                      title="উপরে সরান"
+                      className="p-1.5 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors"
+                    >
+                      <ArrowUp size={15} />
+                    </button>
+                    <span className="text-[10px] text-muted-foreground tabular-nums">{index + 1}</span>
+                    <button
+                      onClick={() => moveSection(s.id, 1)}
+                      disabled={index === list.length - 1 || upsertSection.isPending}
+                      aria-label="সেকশন নিচে নামান"
+                      title="নিচে নামান"
+                      className="p-1.5 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors"
+                    >
+                      <ArrowDown size={15} />
+                    </button>
+                  </div>
                   <div className="flex-1 min-w-0">
                     {isEditing ? (
                       <div className="space-y-2">

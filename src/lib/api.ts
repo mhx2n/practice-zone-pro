@@ -585,6 +585,7 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         __footerCopyrightYear,
         __footerCopyrightText,
         __homeSlideshow,
+        __showDifficulty,
         ...uiLabels
       } = uiLabelsRaw || {};
       return {
@@ -602,6 +603,7 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
         heroTagline: data.hero_tagline,
         heroSubtitle: data.hero_subtitle,
         homeSlideshow: Array.isArray(__homeSlideshow) ? __homeSlideshow : undefined,
+        showDifficulty: __showDifficulty !== false,
         footerCopyrightYear: typeof __footerCopyrightYear === "string" ? __footerCopyrightYear : undefined,
         footerCopyrightText: typeof __footerCopyrightText === "string" ? __footerCopyrightText : undefined,
         activeThemeId: data.active_theme_id,
@@ -647,6 +649,7 @@ export async function saveSiteSettings(settings: SiteSettings): Promise<void> {
         __footerCopyrightYear: settings.footerCopyrightYear || "",
         __footerCopyrightText: settings.footerCopyrightText || "",
         __homeSlideshow: settings.homeSlideshow || null,
+        __showDifficulty: settings.showDifficulty !== false,
       } as any,
     };
 

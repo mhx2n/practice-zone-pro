@@ -3,10 +3,13 @@ import { useState } from "react";
 import { Search, ChevronDown, ChevronRight } from "lucide-react";
 import ExamCard from "@/components/ExamCard";
 import { sortExamsBySet } from "@/lib/examSort";
+import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 
 const StudentExams = () => {
   const { data: allExamsRaw = [] } = useExams();
   const { data: sections = [] } = useSections();
+  const settings = useSiteSettingsContext();
+  const showDifficulty = settings.showDifficulty !== false;
   const [search, setSearch] = useState("");
   const [subject, setSubject] = useState("all");
   const [difficulty, setDifficulty] = useState("all");
@@ -19,7 +22,7 @@ const StudentExams = () => {
   const filtered = sortExamsBySet(
     allExams.filter((e) => {
       if (subject !== "all"&& e.subject !== subject) return false;
-      if (difficulty !== "all"&& e.difficulty !== difficulty) return false;
+      if (showDifficulty && difficulty !== "all"&& e.difficulty !== difficulty) return false;
       if (search) {
         const q = search.trim().toLowerCase();
         const hay = [e.title, e.subject, e.chapter, e.category].filter(Boolean).join(" ").toLowerCase();
@@ -34,7 +37,7 @@ const StudentExams = () => {
   const sectionedExams = sections
     .map((s) => ({ section: s, exams: filtered.filter((e) => e.sectionId === s.id) }))
     .filter((g) => g.exams.length > 0)
-    .sort((a, b) => a.section.name.localeCompare(b.section.name, "bn", { numeric: true }));
+    .sort((a, b) => (a.section.order - b.section.order) || a.section.name.localeCompare(b.section.name, "bn", { numeric: true }));
 
   const unsectionedExams = filtered.filter((e) => !e.sectionId || !sections.find((s) => s.id === e.sectionId));
 
@@ -50,9 +53,11 @@ const StudentExams = () => {
         <select value={subject} onChange={(e) => setSubject(e.target.value)} className="glass-strong rounded-xl px-3 py-2.5 text-sm focus:outline-none">
           {subjects.map((s) => <option key={s} value={s}>{s === "all"? "সকল বিষয়": s}</option>)}
         </select>
-        <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="glass-strong rounded-xl px-3 py-2.5 text-sm focus:outline-none">
-          {["all", "easy", "medium", "hard"].map((d) => <option key={d} value={d}>{diffLabels[d]}</option>)}
-        </select>
+        {showDifficulty && (
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="glass-strong rounded-xl px-3 py-2.5 text-sm focus:outline-none">
+            {["all", "easy", "medium", "hard"].map((d) => <option key={d} value={d}>{diffLabels[d]}</option>)}
+          </select>
+        )}
       </div>
       {filtered.length === 0 ? (
         <div className="glass-card-static p-12 text-center text-muted-foreground">কোনো পরীক্ষা পাওয়া যায়নি</div>

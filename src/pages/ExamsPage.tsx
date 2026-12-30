@@ -7,6 +7,7 @@ import { Search, FolderOpen, BookOpen, ChevronRight, Layers, FileText, ArrowLeft
 import { getLabel } from "@/lib/labels";
 import { useSearchParams } from "react-router-dom";
 import { sortExamsBySet } from "@/lib/examSort";
+import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 
 const ExamsPage = () => {
   const { data: allExamsRaw = [], isLoading: examsLoading, isError: examsError, refetch: refetchExams } = useExams();
@@ -15,6 +16,8 @@ const ExamsPage = () => {
   const { data: papers = [] } = usePapers();
   const { data: chapters = [] } = useChapters();
   const { canAccess } = usePremiumAccess();
+  const settings = useSiteSettingsContext();
+  const showDifficulty = settings.showDifficulty !== false;
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState("all");
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
@@ -29,7 +32,7 @@ const ExamsPage = () => {
   const diffLabels: Record<string, string> = { all: getLabel("diffAll"), easy: getLabel("diffEasy"), medium: getLabel("diffMedium"), hard: getLabel("diffHard") };
 
   const matches = (title: string) => !search || title.toLowerCase().includes(search.toLowerCase());
-  const passesDifficulty = (d: string) => difficulty === "all"|| d === difficulty;
+  const passesDifficulty = (d: string) => !showDifficulty || difficulty === "all"|| d === difficulty;
 
   // Every created section is always listed so a new section never looks missing.
   // When a difficulty filter is active, only sections that match it are shown.
@@ -40,8 +43,8 @@ const ExamsPage = () => {
         allExams.filter((e) => e.sectionId === s.id && matches(e.title) && passesDifficulty(e.difficulty)),
       ),
     }))
-    .filter((g) => difficulty === "all" || g.exams.length > 0)
-    .sort((a, b) => a.section.name.localeCompare(b.section.name, "bn", { numeric: true }));
+    .filter((g) => !showDifficulty || difficulty === "all" || g.exams.length > 0)
+    .sort((a, b) => (a.section.order - b.section.order) || a.section.name.localeCompare(b.section.name, "bn", { numeric: true }));
 
   const openSection = sectionGroups.find((g) => g.section.id === openSectionId);
 
@@ -73,7 +76,7 @@ const ExamsPage = () => {
     const paperMap = new Map(papers.map((p) => [p.id, p]));
     const chapterMap = new Map(chapters.map((c) => [c.id, c]));
     return sortExamsBySet(allExams.filter((e) => {
-      if (difficulty !== "all" && e.difficulty !== difficulty) return false;
+      if (showDifficulty && difficulty !== "all" && e.difficulty !== difficulty) return false;
       const ch = e.chapterId ? chapterMap.get(e.chapterId) : undefined;
       const p = ch ? paperMap.get(ch.paper_id) : undefined;
       const subj = p ? subjectName.get(p.subject_id) : "";
@@ -81,7 +84,7 @@ const ExamsPage = () => {
         .filter(Boolean).join(" ").toLowerCase();
       return haystack.includes(normalizedSearch);
     }));
-  }, [isSearching, normalizedSearch, allExams, difficulty, chapters, papers, subjectRows]);
+  }, [isSearching, normalizedSearch, allExams, difficulty, showDifficulty, chapters, papers, subjectRows]);
 
   const resetCurriculum = () => { setSubjectId(null); setPaperId(null); setChapterId(null); };
 
@@ -140,9 +143,11 @@ const ExamsPage = () => {
           <input type="text" placeholder={getLabel("searchHint")} value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full glass-strong rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 text-foreground" />
         </div>
-        <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="glass-strong rounded-xl px-3 py-2.5 text-sm focus:outline-none text-foreground bg-card">
-          {["all", "easy", "medium", "hard"].map((d) => <option key={d} value={d} className="bg-card text-foreground">{diffLabels[d]}</option>)}
-        </select>
+        {showDifficulty && (
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="glass-strong rounded-xl px-3 py-2.5 text-sm focus:outline-none text-foreground bg-card">
+            {["all", "easy", "medium", "hard"].map((d) => <option key={d} value={d} className="bg-card text-foreground">{diffLabels[d]}</option>)}
+          </select>
+        )}
       </div>
 
       {/* ============ সার্চ ফলাফল ============ */}

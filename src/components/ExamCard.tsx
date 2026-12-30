@@ -2,6 +2,7 @@ import { Exam } from "@/lib/types";
 import { Link } from "react-router-dom";
 import { Clock, HelpCircle } from "lucide-react";
 import { getLabel } from "@/lib/labels";
+import { useSiteSettingsContext } from "@/contexts/SiteSettingsContext";
 
 const difficultyConfig = {
   easy: { labelKey: "diffEasy", fallback: "সহজ", className: "bg-success/15 text-success dark:bg-success/20 dark:text-success"},
@@ -10,13 +11,17 @@ const difficultyConfig = {
 };
 
 const ExamCard = ({ exam }: { exam: Exam }) => {
+  const settings = useSiteSettingsContext();
+  const showDifficulty = settings.showDifficulty !== false;
   const diff = difficultyConfig[exam.difficulty];
 
   return (
     <div className="glass-card p-3 sm:p-4 flex flex-col gap-2 h-full">
       <div className="flex items-start justify-between gap-1.5">
         <span className="text-[10px] sm:text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full truncate max-w-[60%]">{exam.subject}</span>
-        <span className={`text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${diff.className}`}>{getLabel(diff.labelKey, diff.fallback)}</span>
+        {showDifficulty && (
+          <span className={`text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${diff.className}`}>{getLabel(diff.labelKey, diff.fallback)}</span>
+        )}
       </div>
 
       <h3 className="font-semibold text-sm sm:text-base text-foreground leading-snug line-clamp-2 min-h-[2.5em]">{exam.title}</h3>
