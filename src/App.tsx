@@ -9,6 +9,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { SiteSettingsProvider } from "@/contexts/SiteSettingsContext";
 import { AuthProvider } from "@/hooks/useAuth";
 import { isBackendConnectivityError } from "@/lib/backend";
+import PWAInstallPrompt from "@/components/PWAInstallPrompt";
 
 // Layouts
 import PublicLayout from "@/layouts/PublicLayout";
@@ -74,6 +75,7 @@ const App = () => (
         <TooltipProvider>
           <Toaster />
           <Sonner />
+          <PWAInstallPrompt />
           <BrowserRouter>
             <AuthRefreshController />
             <ScrollToTop />

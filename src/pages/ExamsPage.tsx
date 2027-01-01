@@ -201,17 +201,10 @@ const ExamsPage = () => {
         ) : (
           <div className="space-y-4">
             <button onClick={() => setOpenSectionId(null)} className="text-sm text-muted-foreground inline-flex items-center gap-1 hover:text-foreground"><ArrowLeft size={14} /> সব ভান্ডার</button>
-            <div className="glass-card-static overflow-hidden">
-              {openSection.section.image && (
-                <div className="w-full aspect-[16/9] sm:aspect-[21/9] overflow-hidden">
-                  <img src={openSection.section.image} alt={openSection.section.name} className="w-full h-full object-cover" />
-                </div>
-              )}
-              <div className="p-4">
-                <h2 className="text-base font-bold text-primary flex items-center gap-2"><FolderOpen size={16} /> {openSection.section.name}</h2>
-                {openSection.section.caption && <p className="text-xs text-primary/70 italic mt-0.5">{openSection.section.caption}</p>}
-                {openSection.section.description && <p className="text-xs text-muted-foreground mt-0.5">{openSection.section.description}</p>}
-              </div>
+            <div className="flex items-center gap-2 px-1">
+              <FolderOpen size={18} className="text-primary" />
+              <h2 className="text-base font-bold text-primary">{openSection.section.name}</h2>
+              <span className="text-[11px] text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{openSection.exams.length} পরীক্ষা</span>
             </div>
             {openSection.exams.length === 0 ? (
               <div className="glass-card-static p-10 text-center text-muted-foreground">
